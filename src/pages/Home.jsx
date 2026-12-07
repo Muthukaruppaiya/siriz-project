@@ -434,64 +434,6 @@ function WhyContent({ face = false }) {
   // Both copies use the same tags so they rise together. The face copy is what
   // shows through the letters; it is aria-hidden and inert.
   const reasons = [...WHY_LEFT, ...WHY_RIGHT]
-  const gridRef = useRef(null)
-  const hotRef = useRef(null)
-
-  const setHot = (tile) => {
-    if (face || hotRef.current === tile) return
-    hotRef.current?.classList.remove("is-hot")
-    hotRef.current = tile || null
-    tile?.classList.add("is-hot")
-  }
-
-  // Hover: light the card under the cursor and aim its highlight (no click needed).
-  const onPointerMove = (event) => {
-    if (face || event.pointerType === "touch") return
-    const tiles = [...event.currentTarget.querySelectorAll(".why-tile")]
-    let under = null
-    tiles.forEach((tile) => {
-      const rect = tile.getBoundingClientRect()
-      tile.style.setProperty("--x", `${event.clientX - rect.left}px`)
-      tile.style.setProperty("--y", `${event.clientY - rect.top}px`)
-      if (
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom
-      ) {
-        under = tile
-      }
-    })
-    setHot(under)
-  }
-
-  // Touch screens have no hover, so the tiles take turns lighting up while the
-  // board is on screen. The face copy stays still so the swap is seamless.
-  useEffect(() => {
-    const grid = gridRef.current
-    if (face || !grid || reduced() || !window.matchMedia("(hover: none)").matches) return undefined
-    const tiles = [...grid.querySelectorAll(".why-tile")]
-    let lit = -1
-    let timer = 0
-    const story = grid.closest(".why-story")
-    const next = () => {
-      // wait until the real page has come out of the letters
-      if (story && !story.classList.contains("is-open")) return
-      tiles[lit]?.classList.remove("is-lit")
-      lit = (lit + 1) % tiles.length
-      tiles[lit].classList.add("is-lit")
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      window.clearInterval(timer)
-      if (!entry.isIntersecting) return
-      timer = window.setInterval(next, 1800)
-    }, { threshold: 0.25 })
-    observer.observe(grid)
-    return () => {
-      observer.disconnect()
-      window.clearInterval(timer)
-    }
-  }, [face])
 
   return (
     <div className="mb-wrap" data-face={face ? "true" : undefined}>
@@ -502,51 +444,24 @@ function WhyContent({ face = false }) {
           <h2 className="mb-title">Why <em>Siriz Interiors</em></h2>
         </div> */}
         <div className="mb-head-side">
+          <p className="mb-kicker">Why Siriz</p>
           <q className="mb-quote">We Design your Dream Home, the excellence of interior</q>
-          
           <p className="mb-legend">
-            <span>8 reasons</span><i /><span>1 studio</span>
+            <span>08 reasons</span><i /><span>One studio</span>
           </p>
         </div>
       </header>
-      <div
-        className={`mb-grid${face ? " is-face" : ""}`}
-        ref={gridRef}
-        onPointerMove={face ? undefined : onPointerMove}
-        onPointerLeave={face ? undefined : () => setHot(null)}
-      >
+      <div className={`mb-grid${face ? " is-face" : ""}`}>
         {reasons.map((item, index) => (
-          <article
-            className="why-tile"
-            key={item.title}
-            style={{ "--i": index }}
-            tabIndex={face ? undefined : 0}
-            onPointerEnter={
-              face
-                ? undefined
-                : (event) => {
-                    if (event.pointerType === "touch") return
-                    setHot(event.currentTarget)
-                  }
-            }
-            onFocus={face ? undefined : (event) => setHot(event.currentTarget)}
-            onBlur={
-              face
-                ? undefined
-                : (event) => {
-                    if (hotRef.current === event.currentTarget) setHot(null)
-                  }
-            }
-          >
-            <div className="why-tile-top">
+          <article className="why-tile" key={item.title} style={{ "--i": index }}>
+            <span className="why-tile-no">{pad(index + 1)}</span>
+            <div className="why-tile-main">
               <span className="why-tile-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24">{item.mark}</svg>
               </span>
-              <span className="why-tile-no">{pad(index + 1)}</span>
+              <h3>{item.title}</h3>
             </div>
-            <h3>{item.title}</h3>
             <p>{item.body}</p>
-            <i className="why-tile-bar" aria-hidden="true" />
           </article>
         ))}
       </div>

@@ -9,7 +9,9 @@ import Header from "./components/Header"
 // import Intro from "./components/Intro"
 import { ParallaxLayers } from "./components/Parallax"
 import { Progress } from "./components/Progress"
+import ContactUs from "./pages/ContactUs"
 import Home from "./pages/Home"
+import MeetDesigner from "./pages/MeetDesigner"
 import { SmoothScroll, restoringScroll, useSmooth } from "./scroll"
 
 export default function App() {
@@ -37,6 +39,8 @@ export default function App() {
       <main id="content" className="view" key={pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/meet-a-designer" element={<MeetDesigner />} />
+          <Route path="/contact" element={<ContactUs />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

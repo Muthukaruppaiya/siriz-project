@@ -9,12 +9,13 @@ const pages = [
   { id: "works", label: "Our Works", note: "Five finished homes", image: projects[0].cover },
   { id: "why", label: "Why Siriz", note: "Materials, made to last", image: projects[2].images[1].src },
   { id: "process", label: "Work Process", note: "From first call to move-in", image: projects[1].images[2].src },
+  { id: "meet", label: "Meet a Designer", note: "A free consultation", image: "/meet-designer.jpg", to: "/meet-a-designer" },
   { id: "before-after", label: "Before & After", note: "Every room, reimagined", image: "/before%20after/transform-living-after.png" },
   { id: "recognition", label: "Recognition", note: "Four honours", image: "/awards/award-1.jpg" },
   { id: "instagram", label: "Instagram", note: "Reels from our sites", image: projects[4].images[3].src },
   { id: "guides", label: "Guides", note: "Home interior guides", image: "/guides/guides3.jpg" },
   { id: "clients", label: "What clients say", note: "Notes from finished homes", image: "/before%20after/transform-kitchen-after.png" },
-  { id: "contact", label: "Contact", note: "Call, write, or visit", image: "/before%20after/transform-living-after.png" },
+  { id: "contact", label: "Contact", note: "Call, write, or visit", image: "/before%20after/transform-living-after.png", to: "/contact" },
 ]
 
 /** The page section the visitor is looking at right now. */
@@ -52,7 +53,7 @@ export default function Header() {
 
   const toggle = () => {
     if (!open) {
-      const here = pathname === "/" ? sectionInView() : ""
+      const here = pathname === "/" ? sectionInView() : pages.find((page) => page.to === pathname)?.id || ""
       setCurrent(here)
       setPreview(here || "home")
     }
@@ -61,8 +62,15 @@ export default function Header() {
 
   // Jump while the menu still covers the page, so it slides away onto the
   // chosen section instead of scrolling the whole house past the visitor.
-  const goTo = (event, id) => {
+  const goTo = (event, page) => {
+    if (page.to) {
+      setOpen(false)
+      if (pathname !== page.to) navigate(page.to)
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
+    const id = page.id
     if (pathname !== "/") {
       setOpen(false)
       navigate(`/#${id}`)
@@ -148,10 +156,10 @@ export default function Header() {
               {pages.map((page, index) => (
                 <li key={page.id} style={{ "--i": index }} data-page={page.id}>
                   <Link
-                    to={`/#${page.id}`}
+                    to={page.to || `/#${page.id}`}
                     className={`menu-item ${current === page.id ? "is-current" : ""}`}
                     aria-current={current === page.id ? "location" : undefined}
-                    onClick={(event) => goTo(event, page.id)}
+                    onClick={(event) => goTo(event, page)}
                     onMouseEnter={() => setPreview(page.id)}
                     onFocus={() => setPreview(page.id)}
                   >
