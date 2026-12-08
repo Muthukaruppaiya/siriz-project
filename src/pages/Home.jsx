@@ -2539,12 +2539,12 @@ function usePageTurn(transportRef) {
       }
       const compare = document.querySelector(".ba-page")
       if (compare) stops.push(compare.offsetTop)
-      const award = document.querySelector(".award-page")
-      if (award) stops.push(award.offsetTop)
-      const brands = document.querySelector(".brand-page")
-      if (brands) stops.push(brands.offsetTop)
-      const instagram = document.querySelector(".ig-page")
-      if (instagram) stops.push(instagram.offsetTop)
+      // Recognition, Brands and Instagram: one stop each, plus one at the end when the
+      // section runs past a short screen, so nothing at its foot is skipped.
+      document.querySelectorAll(".award-page, .brand-page, .ig-page").forEach((page) => {
+        stops.push(page.offsetTop)
+        if (page.offsetHeight > view + 40) stops.push(page.offsetTop + page.offsetHeight - view)
+      })
       const clients = document.querySelector(".say-page")
       if (clients) stops.push(clients.offsetTop)
       const contact = document.querySelector(".contact-page")
@@ -2715,7 +2715,7 @@ function usePageTurn(transportRef) {
       touchX = event.touches[0].clientX
     }
     // A mostly sideways swipe on the award rail moves the rail only.
-    const railSwipe = (event, point) => Boolean(event.target?.closest?.(".award-rail, .ig-track, .ba-frame, .ba-list, .say-deck"))
+    const railSwipe = (event, point) => Boolean(event.target?.closest?.(".award-rail, .ig-track, .ba-frame, .ba-list, .say-deck, .cu-chips"))
       && Math.abs(point.clientX - touchX) > Math.abs(point.clientY - touchY)
 
     const onTouchMove = (event) => {
