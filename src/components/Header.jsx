@@ -7,15 +7,18 @@ import { useScrollFrame, useSmooth } from "../scroll"
 const pages = [
   { id: "home", label: "Home", note: "The walkthrough", image: "/walk-mobile/frame-001.jpg" },
   { id: "works", label: "Our Works", note: "Five finished homes", image: projects[0].cover },
+  { id: "before-after", label: "Before & After", note: "Every room, reimagined", image: "/before%20after/transform-living-after.png" },
   { id: "why", label: "Why Siriz", note: "Materials, made to last", image: projects[2].images[1].src },
   { id: "process", label: "Work Process", note: "From first call to move-in", image: projects[1].images[2].src },
-  { id: "meet", label: "Meet a Designer", note: "A free consultation", image: "/meet-designer.jpg", to: "/meet-a-designer" },
-  { id: "before-after", label: "Before & After", note: "Every room, reimagined", image: "/before%20after/transform-living-after.png" },
-  { id: "recognition", label: "Recognition", note: "Four honours", image: "/awards/award-1.jpg" },
-  { id: "instagram", label: "Instagram", note: "Reels from our sites", image: projects[4].images[3].src },
-  { id: "guides", label: "Guides", note: "Home interior guides", image: "/guides/guides3.jpg" },
+  { id: "meet", label: "Meet a Designer", note: "A free consultation", image: "/meet-designer.jpg" },
   { id: "clients", label: "What clients say", note: "Notes from finished homes", image: "/before%20after/transform-kitchen-after.png" },
-  { id: "contact", label: "Contact", note: "Call, write, or visit", image: "/before%20after/transform-living-after.png", to: "/contact" },
+  { id: "recognition", label: "Recognition", note: "Four honours", image: "/awards/award-1.jpg" },
+  { id: "brands", label: "Brands", note: "Partners and materials", image: projects[3].cover },
+  { id: "instagram", label: "Instagram", note: "Reels from our sites", image: projects[4].images[3].src },
+  { id: "contact", label: "Contact", note: "Call, write, or visit", image: "/before%20after/transform-living-after.png" },
+  // Pages of their own, after the home sections.
+  { id: "guides", label: "Guides", note: "Home interior guides", image: "/guides/guides3.jpg", to: "/guides" },
+
 ]
 
 /** The page section the visitor is looking at right now. */

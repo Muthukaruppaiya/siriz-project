@@ -27,6 +27,10 @@ export const studio = {
   youtube: "https://youtube.com/@siriz_interiors",
   website: "https://sirizinteriors.com",
   location: "5th main road, Sivagami street, Pearl Flora Building, Medavakkam, Chennai, Tamil Nadu 600100",
+  // Pearl Flora, Medavakkam on Google Maps.
+  map: "https://www.google.com/maps/place/Pearl+Flora/@12.9136926,80.1855692,17z/data=!4m6!3m5!1s0x3a525ea7304133d5:0xedeb4ac229f26af9!8m2!3d12.9136926!4d80.1855692",
+  mapEmbed: "https://maps.google.com/maps?q=Pearl+Flora,+Medavakkam,+Chennai&ll=12.9136926,80.1855692&z=17&output=embed",
+  directions: "https://www.google.com/maps/dir/?api=1&destination=12.9136926,80.1855692",
   completed: "500",
   ongoing: "15",
   clients: "600",

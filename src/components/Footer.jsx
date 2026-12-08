@@ -1,10 +1,13 @@
 import { useRef } from "react"
+import { useLocation } from "react-router-dom"
 import { studio } from "../data/site"
 import { useReveal, useSmooth } from "../scroll"
 import { IcoEmail, IcoInstagram, IcoPhone, IcoWhatsApp, IcoYouTube } from "./BrandIcons"
 
 export default function Footer() {
   const year = new Date().getFullYear()
+  // The home page ends on its own contact card, so the footer drops the repeat.
+  const home = useLocation().pathname === "/"
   const api = useSmooth()
   const rootRef = useRef(null)
   useReveal(rootRef)
@@ -18,20 +21,24 @@ export default function Footer() {
   ]
 
   return (
-    <footer className="site-footer" ref={rootRef} data-tone="light">
+    <footer className={`site-footer ${home ? "is-short" : ""}`} ref={rootRef} data-tone="light">
       <div className="footer-sheet">
         <p className="footer-kicker" data-reveal>Visit · Call · Write</p>
         <p className="footer-hello" data-reveal style={{ "--d": "0.06s" }}>
           Let's design your <em>dream home.</em>
         </p>
-        <p className="footer-lead" data-reveal style={{ "--d": "0.12s" }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" /></svg>
-          <span>{studio.location}</span>
-        </p>
-        <div className="footer-cta" data-reveal style={{ "--d": "0.18s" }}>
-          <a className="footer-btn is-solid" href={studio.phoneHref}>Call the studio</a>
-          <a className="footer-btn" href={studio.whatsapp} target="_blank" rel="noreferrer">WhatsApp us</a>
-        </div>
+        {!home && (
+          <>
+            <p className="footer-lead" data-reveal style={{ "--d": "0.12s" }}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" /></svg>
+              <span>{studio.location}</span>
+            </p>
+            <div className="footer-cta" data-reveal style={{ "--d": "0.18s" }}>
+              <a className="footer-btn is-solid" href={studio.phoneHref}>Call the studio</a>
+              <a className="footer-btn" href={studio.whatsapp} target="_blank" rel="noreferrer">WhatsApp us</a>
+            </div>
+          </>
+        )}
         <i className="footer-rule" data-reveal style={{ "--d": "0.22s" }} aria-hidden="true" />
         <ul className="footer-social" data-reveal style={{ "--d": "0.26s" }}>
           {links.map(({ key, label, href, Icon, external }) => (

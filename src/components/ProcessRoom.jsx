@@ -862,7 +862,9 @@ export default function ProcessRoom({ step, fallback }) {
         reserveStep = s
         reserveHeight = height
         const overlay = s === 0 ? mount.querySelector(".wp-chat") : null
-        reserveGoal = overlay && height ? Math.min(0.5, Math.max(0, (2 * (overlay.offsetHeight + overlay.offsetTop + 10)) / height - 0.1)) : 0
+        // The room's top edge lands at (0.9 - reserve) in screen units; this leaves a
+        // clear gap (about 0.06 + 28px) under the bubbles, so the sway never touches them.
+        reserveGoal = overlay && height ? Math.min(0.6, Math.max(0, (2 * (overlay.offsetHeight + overlay.offsetTop + 14)) / height - 0.04)) : 0
       }
       reserveNow += (reserveGoal - reserveNow) * (instant ? 1 : 1 - Math.exp(-dt * 3.2))
       const reserveTop = reserveNow

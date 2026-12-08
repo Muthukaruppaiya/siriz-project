@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react"
 import { createPortal } from "react-dom"
 import ProcessRoom from "../components/ProcessRoom"
 import RoomView from "../components/RoomView"
+import { ContactBlock } from "./ContactUs"
 import { projects, studio } from "../data/site"
 import { addScrollGuard, easeOutExpo, getLenis, useReveal, useSmooth, viewHeight } from "../scroll"
 import { useTitle } from "../useTitle"
@@ -356,13 +357,14 @@ export default function Home() {
       </section>
 
       <PortfolioStage />
+      <BeforeAfterPage />
       <WhyPage />
       <CyclePage />
-      <BeforeAfterPage />
-      <RecognitionPage />
-      <InstagramPage />
-      <GuidesPage />
+      <MeetPage />
       <ClientsPage />
+      <RecognitionPage />
+      <BrandsPage />
+      <InstagramPage />
       <ContactPage />
     </>
   )
@@ -648,10 +650,7 @@ function WhyPage() {
           </div>
           <div className="why-aura" ref={auraRef} aria-hidden="true" />
           <div className="why-stats" ref={statsRef}>
-            <p><b>10 yrs</b><span>Warranty on wood work</span></p>
-            <p><b>45 days</b><span>Guaranteed delivery</span></p>
-            <p><b>Lifetime</b><span>Post-installation service</span></p>
-            <p><b>1 login</b><span>Progress, designs, payments</span></p>
+            <WhyFigures />
           </div>
           <p className="why-cue" ref={hintRef}>Scroll</p>
         </div>
@@ -660,6 +659,124 @@ function WhyPage() {
         <WhyContent />
       </div>
     </section>
+  )
+}
+
+// The figures under "Why Siriz Interiors": two sets that take turns, each
+// number counting up whenever its set comes on.
+const WHY_FIGURES = [
+  {
+    name: "In numbers",
+    items: [
+      { to: Number(studio.completed), unit: "+", label: "Projects completed" },
+      { to: Number(studio.ongoing), unit: "+", label: "Ongoing projects" },
+      { to: Number(studio.clients), unit: "+", label: "Happy clients" },
+      { to: 1000, unit: "+", label: "Five-star reviews" },
+    ],
+  },
+  {
+    name: "Our promise",
+    items: [
+      { to: 10, unit: "yrs", label: "Warranty on wood work" },
+      { to: 45, unit: "days", label: "Guaranteed delivery" },
+      { word: "Lifetime", label: "Post-installation service" },
+      { to: 1, unit: "login", label: "Progress, designs, payments" },
+    ],
+  },
+]
+const FIGURE_TURN = 5200
+
+function CountUp({ to, run }) {
+  const [value, setValue] = useState(reduced() ? to : 0)
+  useEffect(() => {
+    if (!run) return undefined
+    if (reduced()) {
+      setValue(to)
+      return undefined
+    }
+    let frame = 0
+    const start = performance.now()
+    const time = Math.min(1700, 900 + to * 0.8)
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / time)
+      setValue(Math.round(to * (1 - Math.pow(1 - t, 3))))
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    setValue(0)
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [to, run])
+  return value
+}
+
+function WhyFigures() {
+  const rootRef = useRef(null)
+  const [set, setSet] = useState(0)
+  const [seen, setSeen] = useState(false)
+  const [hold, setHold] = useState(false)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return undefined
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), { threshold: 0.4 })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!seen || hold || reduced()) return undefined
+    const timer = window.setTimeout(() => setSet((current) => (current + 1) % WHY_FIGURES.length), FIGURE_TURN)
+    return () => window.clearTimeout(timer)
+  }, [seen, hold, set])
+
+  return (
+    <div
+      className={`why-figures ${hold ? "is-held" : ""}`}
+      ref={rootRef}
+      style={{ "--turn": `${FIGURE_TURN}ms` }}
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+    >
+      <div className="why-figure-tabs" role="tablist" aria-label="Siriz in figures">
+        {WHY_FIGURES.map((group, index) => (
+          <button
+            key={group.name}
+            type="button"
+            role="tab"
+            aria-selected={index === set}
+            className={index === set ? "is-on" : ""}
+            onClick={() => setSet(index)}
+          >
+            {group.name}
+            {index === set && seen && <i key={`bar-${set}`} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <div className="why-figure-sets">
+        {WHY_FIGURES.map((group, index) => {
+          const on = index === set
+          return (
+            <div className={`why-figure-row ${on ? "is-on" : ""}`} key={group.name} aria-hidden={!on}>
+              {group.items.map((item, at) => (
+                <p key={item.label} style={{ "--i": at }}>
+                  <b>
+                    {item.word ? (
+                      <span className="why-fig-word">{item.word}</span>
+                    ) : (
+                      <>
+                        <span className="why-fig-num"><CountUp to={item.to} run={on && seen} /></span>
+                        <small>{item.unit}</small>
+                      </>
+                    )}
+                  </b>
+                  <span>{item.label}</span>
+                </p>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -912,6 +1029,12 @@ function CyclePage() {
                   <span>{`Step ${current.n} of ${CYCLE.length}`}</span>
                   <strong>{current.title}</strong>
                   <p>{current.body}</p>
+                  {active === CYCLE.length - 1 && (
+                    <a className="wp-cta" href="#meet" onClick={(event) => glideTo(event, "meet")}>
+                      Meet a designer
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </a>
+                  )}
                 </div>
               ) : (
                 <div className="wp-card-text" key="intro">
@@ -928,6 +1051,63 @@ function CyclePage() {
               {CYCLE.map((item, index) => (
                 <i key={item.n} className={index <= active ? "is-on" : ""} style={{ "--ink": item.color }} />
               ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Glide to a home section from a link inside the page. */
+function glideTo(event, id) {
+  const node = document.getElementById(id)
+  if (!node) return
+  event.preventDefault()
+  const lenis = getLenis()
+  if (lenis) lenis.scrollTo(node.offsetTop, { duration: 1.6, easing: easeOutExpo, force: true })
+  else window.scrollTo({ top: node.offsetTop, behavior: "smooth" })
+}
+
+// ---------- meet a designer ----------
+function MeetPage() {
+  return (
+    <section className="meet-sheet" id="meet" aria-label="Meet a designer" data-header="light" data-tone="light">
+      <div className="meet-inner">
+        <header className="meet-head" data-reveal>
+          <p className="meet-kicker"><i aria-hidden="true" />Free online consultation</p>
+          <h2>Meet a <em>Designer</em></h2>
+        </header>
+        <div className="meet-body">
+          <figure className="meet-photo" data-reveal style={{ "--d": "0.08s" }}>
+            <img src="/meet-designer.jpg" alt="A Siriz designer meeting a client for a free consultation" loading="lazy" />
+            <figcaption>
+              <b>11</b>
+              <span>years of designing homes</span>
+            </figcaption>
+          </figure>
+          <div className="meet-text" data-reveal style={{ "--d": "0.14s" }}>
+            <p>
+              Are you dreaming of transforming your space but don&apos;t know where to start? Siriz Interiors offers a
+              free online consultation to help you envision your dream interior. With 11 years of experience, our
+              professional team will guide you through every step of the process, ensuring your space reflects your
+              style and meets international standards.
+            </p>
+            <p>
+              During the consultation, our experts will discuss your ideas, preferences, and requirements. We will
+              provide initial design concepts and practical advice on how to bring your vision to life. Our goal is to
+              make the design process seamless and enjoyable for you.
+            </p>
+            <p>
+              Sign up for a free online consultation today and take the first step towards creating a space that is
+              uniquely yours. Let Siriz Interiors help you turn your dream into reality.
+            </p>
+            <div className="meet-actions">
+              <a className="meet-cta" href="#contact" onClick={(event) => glideTo(event, "contact")}>
+                Book Your Free Consultation
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </a>
+              <a className="meet-call" href={studio.phoneHref}>Call {studio.phone}</a>
             </div>
           </div>
         </div>
@@ -1547,103 +1727,6 @@ function RecognitionPage() {
   )
 }
 
-const GUIDE_PHOTO = {
-  a: "/guides/guides3.jpg",
-  b: "/guides/guides4.jpg",
-}
-
-const GUIDE_GROUPS = [
-  {
-    title: "Interior Design Guides",
-    cards: [
-      { title: "A Guide to Kids' Bedroom Interior Design", text: "Design playful, functional, and safe spaces where kids can grow and thrive.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Kids Room Interior Design Guides",
-    cards: [
-      { title: "A Guide To Kids Bedroom Interior Design", text: "Kids bedroom cannot follow the same design and decor ideas that favour the…", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Modular Kitchen Design Guides",
-    cards: [
-      { title: "Modular Kitchen Design Guides", text: "Create sleek, efficient kitchens tailored for modern living.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Bedroom Interior Design Guides",
-    cards: [
-      { title: "Bedroom Interior Design Guides", text: "Transform your bedroom into a serene retreat for ultimate relaxation.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Living Room Interior Design Guides",
-    cards: [
-      { title: "Living Room Interior Design Guides", text: "Craft welcoming spaces perfect for family time and entertaining guests.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Study Room Interior Design Guides",
-    cards: [
-      { title: "Study Room Interior Design Guides", text: "Design focused, clutter-free study areas that inspire productivity.", image: GUIDE_PHOTO.b },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.a },
-    ],
-  },
-  {
-    title: "Dining Room Interior Design Guides",
-    cards: [
-      { title: "Dining Room Interior Design Guides", text: "Enhance dining experiences with elegant, well-designed spaces.", image: GUIDE_PHOTO.b },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.a },
-    ],
-  },
-  {
-    title: "Balcony Design Guides",
-    cards: [
-      { title: "Balcony Design Guides", text: "Convert balconies into cozy corners for leisure and relaxation.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-  {
-    title: "Materials And Finishes",
-    cards: [
-      { title: "Materials And Finishes", text: "Choose premium-quality materials for durable and stylish interiors.", image: GUIDE_PHOTO.a },
-      { title: "Another Interior Design Guide", text: "Explore unique ideas for redesigning your space with practical and stylish solutions…", image: GUIDE_PHOTO.b },
-    ],
-  },
-]
-
-function GuidesPage() {
-  return (
-    <section className="guide-page" id="guides" aria-label="Guides" data-header="light">
-      <div className="guide-sheet">
-        <p className="guide-kicker">Guides</p>
-        <h2>Home Interiors Guides</h2>
-        <p className="guide-lead">
-          At Siriz Interiors, we bring your dreams to life with innovative designs and unmatched quality. With international standards, we create personalized interiors that reflect your unique style.
-        </p>
-        <ul className="guide-tiles">
-          {GUIDE_GROUPS.flatMap((group) => group.cards.map((card) => (
-            <li key={`${group.title}-${card.title}`}>
-              <img src={card.image} alt="" />
-              <div>
-                <em>{group.title}</em>
-                <strong>{card.title}</strong>
-                <p>{card.text}</p>
-              </div>
-            </li>
-          )))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
 const CLIENTS = [
   { name: "Ganesh Anand C", quote: "One of the best architect, who listens to the client's preference and enhance it to the current trend. An ideal person if you expect a quality work." },
   { name: "Sorna KS", quote: "Great work. Ideas are nice. Committed to best output and budget friendly." },
@@ -1767,46 +1850,138 @@ function ClientsPage() {
 
 function ContactPage() {
   return (
-    <section className="contact-page" id="contact" aria-label="Contact us" data-header="light">
-      <div className="contact-copy">
-        <p className="contact-kicker">Contact us</p>
-        <h2>Speak with the studio.</h2>
-        <p>Siriz Interiors has successfully provided a full range of planning and turnkey fit-out services in the interior industry.</p>
-      </div>
-      <div className="iphone">
-        <i className="iphone-island" aria-hidden="true" />
-        <div className="iphone-screen">
-          <p className="iphone-label">Siriz Interiors</p>
-          <h3>Contact</h3>
-          <div className="ios-group">
-            <a className="ios-row" href={studio.phoneHref}>
-              <span className="ios-ico is-call" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M7 3.8h2.2l1.2 3-1.6 1a12.5 12.5 0 0 0 6.4 6.4l1-1.6 3 1.2V16a2.2 2.2 0 0 1-2.4 2.2A14.8 14.8 0 0 1 4.8 6.2 2.2 2.2 0 0 1 7 3.8z" /></svg>
+    <section className="contact-page is-full cu-page" id="contact" aria-label="Contact us" data-header="light" data-tone="light">
+      <ContactBlock />
+    </section>
+  )
+}
+
+// ---------- brands ----------
+const brand = (file) => `/brands/${file}.png`
+const DEVELOPERS = [
+  { name: "Casagrand Miro", logo: brand("casagrand-miro"), tag: "Developer" },
+  { name: "Olympia Opaline", logo: brand("olympia-opaline"), tag: "Developer" },
+  { name: "Casagrand Zenith", logo: brand("casagrand-zenith"), tag: "Developer" },
+  { name: "Appaswamy Real Estates", logo: brand("appaswamy"), tag: "Developer" },
+  { name: "Radiance Realty", logo: brand("radiance-realty"), tag: "Developer" },
+  { name: "Krishna Group", logo: brand("krishna-group"), tag: "Developer" },
+]
+const MAKERS = [
+  { name: "Ebco", logo: brand("ebco"), tag: "Hardware" },
+  { name: "Sleek", logo: brand("sleek"), tag: "Kitchens" },
+  { name: "Aristo", logo: brand("aristo"), tag: "Wardrobes" },
+  { name: "Asian Paints", logo: brand("asian-paints"), tag: "Paints" },
+  { name: "Philips", logo: brand("philips"), tag: "Lighting" },
+  { name: "Euro Pratik", logo: brand("euro-pratik"), tag: "Decor panels" },
+  { name: "Saint-Gobain", logo: brand("saint-gobain"), tag: "Glass" },
+  { name: "Centuryply", logo: brand("centuryply"), tag: "Plywood" },
+  { name: "Greenlam", logo: brand("greenlam"), tag: "Laminates" },
+  { name: "Merino", logo: brand("merino"), tag: "Laminates" },
+  { name: "Royale Touche", logo: brand("royale-touche"), tag: "Laminates" },
+]
+
+const BRAND_ALL = [
+  ...DEVELOPERS.map((item) => ({ ...item, ring: "inner" })),
+  ...MAKERS.map((item) => ({ ...item, ring: "outer" })),
+]
+
+function BrandOrbit({ items, ring, active, zoom, onPick, onZoom }) {
+  return (
+    <ul className={`orbit-ring is-${ring}`} style={{ "--n": items.length }}>
+      {items.map((item, index) => {
+        const key = BRAND_ALL.findIndex((entry) => entry.name === item.name)
+        const on = key === active
+        const zoomed = zoom.key === key
+        return (
+          <li key={item.name} className={zoomed ? "is-zoom" : ""} style={{ "--a": `${(360 / items.length) * index}deg` }}>
+            <button
+              type="button"
+              className={`orbit-badge ${on ? "is-on" : ""}`}
+              aria-label={`${item.name}, ${item.tag}`}
+              aria-pressed={on}
+              onFocus={() => onPick(key)}
+              onClick={() => onZoom(key)}
+            >
+              <span className={`orbit-face ${zoomed ? "is-zoom" : ""}`} key={zoomed ? `z${zoom.n}` : "rest"}>
+                <img src={item.logo} alt="" decoding="async" />
               </span>
-              <span><b>Call</b><small>{studio.phone}</small></span>
-              <svg className="ios-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </a>
-            <a className="ios-row" href={studio.whatsapp} target="_blank" rel="noreferrer">
-              <span className="ios-ico is-wa" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3.6A8.2 8.2 0 0 0 5.2 16.3L4 20.4l4.2-1.1A8.2 8.2 0 1 0 12 3.6zm4.6 11.6c-.2.6-1.2 1.1-1.6 1.1-.4.1-.9.2-2.6-.6-2.2-.9-3.6-3.2-3.7-3.3-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8.4-.3.6-.3h.4c.1 0 .3 0 .5.4.2.5.6 1.6.7 1.7.1.1.1.3 0 .4l-.3.4c-.1.1-.2.3-.1.5.2.4.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.4.2.1.4.1.5-.1l.6-.7c.2-.2.3-.2.5-.1l1.6.8c.2.1.4.2.4.3.1.2 0 .7-.2 1.1z" /></svg>
-              </span>
-              <span><b>WhatsApp</b><small>Message the studio</small></span>
-              <svg className="ios-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </a>
-            <a className="ios-row" href={`mailto:${studio.email}`}>
-              <span className="ios-ico is-mail" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4z" /><path d="M4.5 7l7.5 6L19.5 7" /></svg>
-              </span>
-              <span><b>Email</b><small>{studio.email}</small></span>
-              <svg className="ios-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            </a>
-            <p className="ios-row">
-              <span className="ios-ico is-pin" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10z" /><circle cx="12" cy="11" r="2.2" /></svg>
-              </span>
-              <span><b>Studio</b><small>{studio.location}</small></span>
-            </p>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function BrandsPage() {
+  const [active, setActive] = useState(0)
+  const [zoom, setZoom] = useState({ key: -1, n: 0 })
+  const [pause, setPause] = useState(0)
+  const rootRef = useRef(null)
+  const [seen, setSeen] = useState(false)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return undefined
+    const observer = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting), { threshold: 0.3 })
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
+
+  // The highlight walks round the brands on its own; a click resets its clock.
+  useEffect(() => {
+    if (!seen || reduced()) return undefined
+    const timer = window.setInterval(() => setActive((current) => (current + 1) % BRAND_ALL.length), 2600)
+    return () => window.clearInterval(timer)
+  }, [seen, pause])
+
+  // A click zooms that badge up, holds, and lets it settle back; the rings never stop.
+  useEffect(() => {
+    if (zoom.key < 0) return undefined
+    const timer = window.setTimeout(() => setZoom((current) => (current.n === zoom.n ? { key: -1, n: current.n } : current)), 1700)
+    return () => window.clearTimeout(timer)
+  }, [zoom])
+  const zoomTo = (key) => {
+    setActive(key)
+    setPause((value) => value + 1)
+    setZoom((current) => ({ key, n: current.n + 1 }))
+  }
+
+  const current = BRAND_ALL[active]
+
+  return (
+    <section className="brand-page" id="brands" ref={rootRef} aria-label="Brands we work with" data-header="light" data-tone="light">
+      <div className="brand-layout">
+        <div className="brand-copy">
+          <p className="brand-kicker"><i aria-hidden="true" />Partners &amp; materials</p>
+          <h2>Brands we <em>build</em> with.</h2>
+          <p className="brand-lead">
+            The developers whose homes we have finished, and the makers whose materials go into every Siriz room.
+          </p>
+          <div className="brand-readout" aria-live="polite">
+            <span className="brand-readout-logo">
+              <img key={current.name} src={current.logo} alt="" />
+            </span>
+            <span className="brand-readout-text" key={`t-${current.name}`}>
+              <small>{current.ring === "inner" ? "Homes we have done for" : `Materials · ${current.tag}`}</small>
+              <b>{current.name}</b>
+            </span>
           </div>
+          <ul className="brand-legend">
+            <li className="is-inner"><i aria-hidden="true" /><b>{DEVELOPERS.length}</b> Developers <span>inner ring</span></li>
+            <li className="is-outer"><i aria-hidden="true" /><b>{MAKERS.length}</b> Material brands <span>outer ring</span></li>
+          </ul>
+        </div>
+        <div className="orbit">
+          <i className="orbit-line is-outer" aria-hidden="true" />
+          <i className="orbit-line is-inner" aria-hidden="true" />
+          <i className="orbit-line is-core" aria-hidden="true" />
+          <div className="orbit-core">
+            <img src="/logo.png" alt="" />
+            <span><b>{BRAND_ALL.length}</b> brands</span>
+          </div>
+          <BrandOrbit items={MAKERS} ring="outer" active={active} zoom={zoom} onPick={setActive} onZoom={zoomTo} />
+          <BrandOrbit items={DEVELOPERS} ring="inner" active={active} zoom={zoom} onPick={setActive} onZoom={zoomTo} />
         </div>
       </div>
     </section>
@@ -2356,18 +2531,34 @@ function usePageTurn(transportRef) {
         // Step i shows at the same spot whichever way you scroll.
         for (let index = 1; index <= CYCLE.length; index += 1) stops.push(cycle.offsetTop + (index / CYCLE.length) * span)
       }
+      const meet = document.querySelector(".meet-sheet")
+      if (meet) {
+        stops.push(meet.offsetTop)
+        // On a short screen the text runs past the bottom; stop once more at its end.
+        if (meet.offsetHeight > view + 40) stops.push(meet.offsetTop + meet.offsetHeight - view)
+      }
       const compare = document.querySelector(".ba-page")
       if (compare) stops.push(compare.offsetTop)
       const award = document.querySelector(".award-page")
       if (award) stops.push(award.offsetTop)
+      const brands = document.querySelector(".brand-page")
+      if (brands) stops.push(brands.offsetTop)
       const instagram = document.querySelector(".ig-page")
       if (instagram) stops.push(instagram.offsetTop)
-      const guides = document.querySelector(".guide-page")
-      if (guides) stops.push(guides.offsetTop)
       const clients = document.querySelector(".say-page")
       if (clients) stops.push(clients.offsetTop)
       const contact = document.querySelector(".contact-page")
-      if (contact) stops.push(contact.offsetTop)
+      if (contact) {
+        stops.push(contact.offsetTop)
+        // Then one card per gesture: details, message form, map. Each lands just
+        // under the floating header; a card taller than the screen also stops at its end.
+        const head = (document.querySelector(".site-header")?.getBoundingClientRect().bottom || 80) + 14
+        contact.querySelectorAll(".cu-card, .cu-form, .cu-thanks, .cu-map").forEach((card) => {
+          const top = card.getBoundingClientRect().top + window.scrollY
+          stops.push(top - head)
+          if (card.offsetHeight > view - head - 12) stops.push(top + card.offsetHeight - view + 24)
+        })
+      }
       stops.push(Math.max(0, document.documentElement.scrollHeight - view))
       const first = folio ? folio.offsetTop : 0
       const sorted = [...new Set(stops.map((stop) => Math.round(stop)))].filter((stop) => stop >= first).sort((x, z) => x - z)
@@ -2463,21 +2654,6 @@ function usePageTurn(transportRef) {
       else startGlide(pending)
     }
 
-    // Inside the guides page the wheel and the finger scroll the tiles normally.
-    // A gesture at the top still returns to the page before, and one at the bottom
-    // still continues to the footer.
-    const guideFree = (direction) => {
-      const guides = document.querySelector(".guide-page")
-      if (!guides || !direction) return false
-      const view = viewHeight()
-      const top = guides.offsetTop
-      const end = top + guides.offsetHeight - view
-      if (end <= top + 8) return false
-      const y = window.scrollY
-      if (direction > 0) return y >= top - 2 && y < end - 48
-      return y > top + 48 && y <= end + 2
-    }
-
     const blocked = () => document.querySelector(".menu.is-open")
     const locked = () => document.documentElement.classList.contains("is-scroll-locked")
     const ownScroll = (target) => target?.closest?.(".bot-panel, .bot-stage, .work-pop, .menu, [data-lenis-prevent]")
@@ -2490,7 +2666,6 @@ function usePageTurn(transportRef) {
       if (animating) return false
       const direction = data.deltaY > 0 ? 1 : data.deltaY < 0 ? -1 : 0
       if (!direction) return true
-      if (guideFree(direction)) return true
       return !insideReel(direction) && !folioHold(direction) && pageTarget(direction) == null
     })
 
@@ -2499,7 +2674,6 @@ function usePageTurn(transportRef) {
       if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
       const direction = event.deltaY > 0 ? 1 : event.deltaY < 0 ? -1 : 0
       if (!direction) return
-      if (guideFree(direction)) return
       if (animating) {
         event.preventDefault()
         return
@@ -2548,7 +2722,6 @@ function usePageTurn(transportRef) {
       if (blocked() || locked() || ownScroll(event.target)) return
       if (railSwipe(event, event.touches[0])) return
       const direction = touchY - event.touches[0].clientY >= 0 ? 1 : -1
-      if (guideFree(direction)) return
       if (animating || insideReel(direction) || folioHold(direction) || pageTarget(direction) != null) {
         if (event.cancelable) event.preventDefault()
       }
@@ -2560,7 +2733,6 @@ function usePageTurn(transportRef) {
       const delta = touchY - event.changedTouches[0].clientY
       if (Math.abs(delta) < 28) return
       const direction = delta > 0 ? 1 : -1
-      if (guideFree(direction)) return
       if (animating || armed) return
       if (insideReel(direction)) {
         holdWheel(8000)

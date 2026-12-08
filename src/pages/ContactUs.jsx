@@ -12,6 +12,15 @@ const initial = {
   company: "",
 }
 
+// What a visitor can tap to fill the subject in one go.
+const PLANS = ["Full home", "Kitchen", "Bedroom", "Living room", "Pooja room", "Office"]
+
+const stats = [
+  { value: `${studio.completed}+`, label: "Homes completed" },
+  { value: `${studio.clients}+`, label: "Happy clients" },
+  { value: "11", label: "Years of craft" },
+]
+
 const socials = [
   {
     label: "Facebook",
@@ -56,9 +65,21 @@ const socials = [
 
 export default function ContactUs() {
   useTitle("Contact")
+  return (
+    <section className="cu-page" data-header="light" data-tone="light">
+      <ContactBlock heading="h1" />
+    </section>
+  )
+}
+
+/** The contact card, the message form and the studio map. Used on /contact and at the foot of the home page. */
+export function ContactBlock({ heading = "h2" }) {
+  const Title = heading
   const [form, setForm] = useState(initial)
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState("idle")
+  // The map ignores the wheel until clicked, so scrolling over it still turns the page.
+  const [mapLive, setMapLive] = useState(false)
 
   function update(event) {
     const { name, value } = event.target
@@ -93,34 +114,67 @@ export default function ContactUs() {
     setStatus(result.ok ? "sent" : "error")
   }
 
+  const rows = [
+    { key: "call", label: "Call the studio", value: studio.phone, href: studio.phoneHref, Icon: PhoneIcon },
+    { key: "wa", label: "WhatsApp", value: "Message us any time", href: studio.whatsapp, Icon: ChatIcon, external: true },
+    { key: "mail", label: "Email", value: studio.email, href: `mailto:${studio.email}`, Icon: MailIcon },
+    { key: "pin", label: "Studio", value: "Pearl Flora Building, 5th main road, Sivagami street, Medavakkam, Chennai 600100", href: studio.map, Icon: PinIcon, external: true },
+  ]
+
   return (
-    <section className="cu-page" data-header="light" data-tone="light">
-      <div className="cu-panel">
-        <h1>
-          <i aria-hidden="true" />
-          <span>Contact Us</span>
-          <i aria-hidden="true" />
-        </h1>
-        <div className="cu-grid">
-          <aside className="cu-card">
-            <p>
-              Siriz Interiors has successfully provided a full range of planning and turnkey fit-out
-              services in the interior industry.
-            </p>
-            <ul>
-              <li>
-                <PhoneIcon />
-                <a href={studio.phoneHref}>{studio.phone}</a>
+    <div className="cu-panel">
+      <header className="cu-head">
+        <div className="cu-head-copy">
+          <p className="cu-kicker">
+            <i aria-hidden="true" />
+            Contact us
+          </p>
+          <Title className="cu-heading">
+            Let&apos;s design your <em>dream home.</em>
+          </Title>
+          <p className="cu-lead">
+            Call, write, or visit the studio in Medavakkam. Tell us about your home and a designer
+            will take it from there.
+          </p>
+        </div>
+        <ul className="cu-stats">
+          {stats.map((item) => (
+            <li key={item.label}>
+              <b>{item.value}</b>
+              <span>{item.label}</span>
+            </li>
+          ))}
+        </ul>
+      </header>
+      <div className="cu-grid">
+        <aside className="cu-card">
+          <span className="cu-card-glow" aria-hidden="true" />
+          <p className="cu-card-kicker">Reach the studio</p>
+          <p className="cu-card-head">Siriz Interiors</p>
+          <p className="cu-card-lead">
+            A full range of planning and turnkey fit-out services, from the first sketch to the
+            day you move in.
+          </p>
+          <ul className="cu-rows">
+            {rows.map(({ key, label, value, href, Icon, external }) => (
+              <li key={key}>
+                <a className={`cu-row is-${key}`} href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  <span className="cu-row-ico">
+                    <Icon />
+                  </span>
+                  <span className="cu-row-text">
+                    <b>{label}</b>
+                    <small>{value}</small>
+                  </span>
+                  <svg className="cu-row-go" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </a>
               </li>
-              <li>
-                <MailIcon />
-                <a href={`mailto:${studio.email}`}>{studio.email}</a>
-              </li>
-              <li>
-                <PinIcon />
-                <span>5th main road Sivagami street, Pearl Flora Building, Medavakkam, Chennai, Tamil Nadu - 600100</span>
-              </li>
-            </ul>
+            ))}
+          </ul>
+          <div className="cu-card-foot">
+            <span>Follow our sites</span>
             <div className="cu-social">
               {socials.map((item) => (
                 <a key={item.label} href={item.href} target="_blank" rel="noreferrer" aria-label={item.label}>
@@ -128,46 +182,98 @@ export default function ContactUs() {
                 </a>
               ))}
             </div>
-          </aside>
+          </div>
+        </aside>
 
-          {status === "sent" ? (
-            <div className="cu-thanks">
-              <h2>Thank you{form.name ? `, ${form.name.split(" ")[0]}` : ""}.</h2>
-              <p>Your message is with the studio. You can also call {studio.phone} or write to {studio.email}.</p>
+        {status === "sent" ? (
+          <div className="cu-thanks">
+            <h3>Thank you{form.name ? `, ${form.name.split(" ")[0]}` : ""}.</h3>
+            <p>Your message is with the studio. You can also call {studio.phone} or write to {studio.email}.</p>
+          </div>
+        ) : (
+          <form className="cu-form" onSubmit={submit} noValidate>
+            <div className="cu-form-head">
+              <p className="cu-form-kicker">Send us a message</p>
+              <p className="cu-form-title">What are you planning?</p>
             </div>
-          ) : (
-            <form className="cu-form" onSubmit={submit} noValidate>
-              <label className="honeypot">
-                Company
-                <input name="company" value={form.company} onChange={update} tabIndex={-1} autoComplete="off" />
-              </label>
-              <Line label="Your Name *" name="name" value={form.name} onChange={update} error={errors.name} autoComplete="name" />
-              <div className="cu-split">
-                <Line label="Your Email *" name="email" type="email" value={form.email} onChange={update} error={errors.email} autoComplete="email" />
-                <Line label="Your Number *" name="phone" type="tel" value={form.phone} onChange={update} error={errors.phone} autoComplete="tel" />
-              </div>
-              <Line label="Subject *" name="subject" value={form.subject} onChange={update} error={errors.subject} />
-              <label className={`cu-line is-area${errors.message ? " is-bad" : ""}`}>
-                <textarea
-                  name="message"
-                  rows={5}
-                  value={form.message}
-                  onChange={update}
-                  placeholder="Message *"
-                  aria-label="Message"
-                  aria-invalid={Boolean(errors.message)}
-                />
-                {errors.message && <small>{errors.message}</small>}
-              </label>
-              {status === "error" && <p className="cu-form-error">The message could not be saved. Please call the studio.</p>}
-              <button type="submit" disabled={status === "sending"}>
-                {status === "sending" ? "Sending" : "Send Message"}
-              </button>
-            </form>
-          )}
-        </div>
+            <div className="cu-chips" role="group" aria-label="What are you planning?">
+              {PLANS.map((plan) => (
+                <button
+                  key={plan}
+                  type="button"
+                  className={form.subject === plan ? "is-on" : ""}
+                  aria-pressed={form.subject === plan}
+                  onClick={() => {
+                    setForm((current) => ({ ...current, subject: current.subject === plan ? "" : plan }))
+                    setErrors((current) => ({ ...current, subject: undefined }))
+                  }}
+                >
+                  {plan}
+                </button>
+              ))}
+            </div>
+            <label className="honeypot">
+              Company
+              <input name="company" value={form.company} onChange={update} tabIndex={-1} autoComplete="off" />
+            </label>
+            <Line label="Your Name *" name="name" value={form.name} onChange={update} error={errors.name} autoComplete="name" />
+            <div className="cu-split">
+              <Line label="Your Email *" name="email" type="email" value={form.email} onChange={update} error={errors.email} autoComplete="email" />
+              <Line label="Your Number *" name="phone" type="tel" value={form.phone} onChange={update} error={errors.phone} autoComplete="tel" />
+            </div>
+            <Line label="Subject *" name="subject" value={form.subject} onChange={update} error={errors.subject} />
+            <label className={`cu-line is-area${errors.message ? " is-bad" : ""}`}>
+              <textarea
+                name="message"
+                rows={4}
+                value={form.message}
+                onChange={update}
+                placeholder=" "
+                aria-invalid={Boolean(errors.message)}
+              />
+              <span className="cu-float">Tell us about your home *</span>
+              {errors.message && <small>{errors.message}</small>}
+            </label>
+            {status === "error" && <p className="cu-form-error">The message could not be saved. Please call the studio.</p>}
+            <button type="submit" disabled={status === "sending"}>
+              <span>{status === "sending" ? "Sending" : "Send Message"}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+          </form>
+        )}
       </div>
-    </section>
+
+      <figure className={`cu-map${mapLive ? " is-live" : ""}`} onMouseLeave={() => setMapLive(false)}>
+        {!mapLive && (
+          <button type="button" className="cu-map-wake" onClick={() => setMapLive(true)}>
+            <span>Click to move the map</span>
+          </button>
+        )}
+        <iframe
+          title="Siriz Interiors studio at Pearl Flora, Medavakkam, on Google Maps"
+          src={studio.mapEmbed}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
+        <figcaption>
+          <span className="cu-map-pin">
+            <PinIcon />
+          </span>
+          <span className="cu-map-text">
+            <em>Find us</em>
+            <strong>Visit the studio</strong>
+            <small>Pearl Flora Building, 5th main road, Sivagami street, Medavakkam, Chennai 600100</small>
+          </span>
+          <span className="cu-map-links">
+            <a href={studio.map} target="_blank" rel="noreferrer">Open in Maps</a>
+            <a className="is-solid" href={studio.directions} target="_blank" rel="noreferrer">Get directions</a>
+          </span>
+        </figcaption>
+      </figure>
+    </div>
   )
 }
 
@@ -179,11 +285,11 @@ function Line({ label, name, type = "text", value, onChange, error, autoComplete
         type={type}
         value={value}
         onChange={onChange}
-        placeholder={label}
-        aria-label={label.replace(" *", "")}
+        placeholder=" "
         aria-invalid={Boolean(error)}
         autoComplete={autoComplete}
       />
+      <span className="cu-float">{label}</span>
       {error && <small>{error}</small>}
     </label>
   )
@@ -211,6 +317,15 @@ function PinIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 21s6.2-5.4 6.2-10a6.2 6.2 0 1 0-12.4 0C5.8 15.6 12 21 12 21z" />
       <circle cx="12" cy="11" r="2.1" />
+    </svg>
+  )
+}
+
+function ChatIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 4.2a7.6 7.6 0 0 0-6.5 11.4L4.6 19.4l3.9-.9A7.6 7.6 0 1 0 12 4.2z" />
+      <path d="M9.4 9.6c.3 1.9 1.8 3.6 3.8 4.2l1-.9 1.4.7" />
     </svg>
   )
 }

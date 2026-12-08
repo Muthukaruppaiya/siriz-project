@@ -10,6 +10,7 @@ import Header from "./components/Header"
 import { ParallaxLayers } from "./components/Parallax"
 import { Progress } from "./components/Progress"
 import ContactUs from "./pages/ContactUs"
+import Guides from "./pages/Guides"
 import Home from "./pages/Home"
 import MeetDesigner from "./pages/MeetDesigner"
 import { SmoothScroll, restoringScroll, useSmooth } from "./scroll"
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/meet-a-designer" element={<MeetDesigner />} />
           <Route path="/contact" element={<ContactUs />} />
+          <Route path="/guides" element={<Guides />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -55,9 +57,42 @@ function ScrollReset() {
   const api = useSmooth()
   useEffect(() => {
     // A reload restores the visitor's place instead (see scroll.jsx).
-    if (restoringScroll.pending) return
+    if (restoringScroll.pending) return undefined
     api.scrollTo(0, { immediate: true })
     window.scrollTo(0, 0)
+    // Coming from another page to a home section (menu → "/#clients"): wait until
+    // the pinned sections have set their heights, then land on the section.
+    const id = pathname === "/" ? decodeURIComponent(window.location.hash.slice(1)) : ""
+    if (!id || id === "home") return undefined
+    const root = document.documentElement
+    root.classList.add("is-restoring")
+    let timer = 0
+    let last = -1
+    let still = 0
+    const started = performance.now()
+    const settle = () => {
+      const node = document.getElementById(id)
+      const top = node ? node.offsetTop : -1
+      still = top === last ? still + 1 : 0
+      last = top
+      if (node && (still >= 3 || performance.now() - started > 1800)) {
+        api.scrollTo(top, { immediate: true })
+        window.scrollTo(0, top)
+        root.classList.remove("is-restoring")
+        root.classList.add("is-restored")
+        return
+      }
+      if (performance.now() - started > 2600) {
+        root.classList.remove("is-restoring")
+        return
+      }
+      timer = window.setTimeout(settle, 120)
+    }
+    timer = window.setTimeout(settle, 120)
+    return () => {
+      window.clearTimeout(timer)
+      root.classList.remove("is-restoring")
+    }
   }, [pathname, api])
   return null
 }
