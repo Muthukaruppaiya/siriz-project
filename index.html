@@ -32,12 +32,32 @@
     </style>
     <script>
       try {
+        var root = document.documentElement
+        var pc = window.matchMedia("(min-width: 901px)").matches
+        root.classList.add("is-lite-walk")
+        if (pc) {
+          root.classList.add("is-pc-walk")
+          // Start the landscape film before React mounts so PC never flashes the phone clip.
+          var preload = document.createElement("link")
+          preload.rel = "preload"
+          preload.as = "video"
+          preload.href = "/walk-pc.mp4"
+          preload.type = "video/mp4"
+          document.head.appendChild(preload)
+        } else {
+          var mobilePreload = document.createElement("link")
+          mobilePreload.rel = "preload"
+          mobilePreload.as = "video"
+          mobilePreload.href = "/walk.mp4"
+          mobilePreload.type = "video/mp4"
+          document.head.appendChild(mobilePreload)
+        }
         var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0]
         var reload = nav ? nav.type === "reload" : performance.navigation && performance.navigation.type === 1
         if (reload && sessionStorage.getItem("siriz-scroll")) {
-          document.documentElement.classList.add("is-restoring")
+          root.classList.add("is-restoring")
           // never leave the page hidden if something goes wrong
-          setTimeout(function () { document.documentElement.classList.remove("is-restoring") }, 4000)
+          setTimeout(function () { root.classList.remove("is-restoring") }, 4000)
         }
       } catch (e) {}
     </script>

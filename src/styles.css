@@ -593,11 +593,20 @@ main section:not(.enter-reel) {
   height: 100%;
   object-fit: cover;
   object-position: center center;
-  background: #1a120e url("/walk-mobile/frame-001.jpg") center center / cover no-repeat;
+  /* Solid only until the right film paints — mobile still is applied below, never on PC. */
+  background: #1a120e;
   transform: scale(1);
   transform-origin: center center;
   /* Never put filter:blur on the <video> — it re-filters every decoded frame and lags the scroll. */
-  transition: transform 0.45s ease;
+  transition: transform 0.45s ease, opacity 0.2s ease;
+  opacity: 1;
+}
+.enter-film.is-booting {
+  opacity: 0;
+}
+/* Phone poster only on the phone path — PC was flashing this for a second on refresh. */
+html:not(.is-pc-walk) .enter-film {
+  background: #1a120e url("/walk-mobile/frame-001.jpg") center center / cover no-repeat;
 }
 .enter-reel-pin.is-held .enter-film {
   transform: scale(1.03);

@@ -26,9 +26,14 @@ const ROOM_TIMES_MOBILE = ROOM_FRAMES.map((frame) => frame / 60)
 const ROOM_TIMES_PC = [0, 3.74, 7.12, 9.85]
 const WALK_SRC_MOBILE = "/walk.mp4"
 const WALK_SRC_PC = "/walk-pc.mp4"
+const WALK_POSTER_MOBILE = "/walk-mobile/frame-001.jpg"
 const PLAY_RATE_MOBILE = 2.8
 // 1080p needs a calmer rate than the portrait phone clip or the decoder hitchs.
 const PLAY_RATE_PC = 2.15
+
+// Resolve once at module load so the first React paint already has the right film.
+const INITIAL_PC = typeof window !== "undefined" && window.matchMedia("(min-width: 901px)").matches
+const INITIAL_WALK_SRC = INITIAL_PC ? WALK_SRC_PC : WALK_SRC_MOBILE
 
 // The first step (door to the first room) is the longest stretch of film, so it
 // plays faster to keep the opening scroll snappy.
@@ -93,7 +98,7 @@ export default function Home() {
   const nameRef = useRef(null)
   const lineRef = useRef(null)
 
-  // Set the right film before paint so PC never flashes the mobile clip (and vice versa).
+  // Confirm film + html class before paint; src is already set from INITIAL_WALK_SRC.
   useLayoutEffect(() => {
     const video = videoRef.current
     if (!video) return undefined
@@ -102,9 +107,12 @@ export default function Home() {
     document.documentElement.classList.toggle("is-pc-walk", isPc)
     document.documentElement.classList.add("is-lite-walk")
     if (video.getAttribute("src") !== walkSrc) {
+      video.classList.add("is-booting")
       video.setAttribute("src", walkSrc)
       video.load()
     }
+    if (isPc) video.removeAttribute("poster")
+    else if (!video.getAttribute("poster")) video.setAttribute("poster", WALK_POSTER_MOBILE)
     return undefined
   }, [])
 
@@ -198,18 +206,33 @@ export default function Home() {
       return Math.round(pos)
     }
 
+    const revealFilm = () => {
+      video.classList.remove("is-booting")
+      showForward()
+      wake()
+    }
+
     const applyFilm = (nextPc) => {
       const walkSrc = nextPc ? WALK_SRC_PC : WALK_SRC_MOBILE
-      if (nextPc === isPc && video.getAttribute("src") === walkSrc) return
+      if (nextPc === isPc && video.getAttribute("src") === walkSrc) {
+        if (video.readyState >= 2) revealFilm()
+        return
+      }
       playToken += 1
       video.pause()
       video.dataset.playing = ""
+      video.classList.add("is-booting")
       isPc = nextPc
       ROOM_TIMES = nextPc ? ROOM_TIMES_PC : ROOM_TIMES_MOBILE
       document.documentElement.classList.toggle("is-pc-walk", nextPc)
       const room = currentRoom()
       const time = ROOM_TIMES[room] || 0
-      if (!nextPc) warmMobileStills()
+      if (!nextPc) {
+        warmMobileStills()
+        video.setAttribute("poster", WALK_POSTER_MOBILE)
+      } else {
+        video.removeAttribute("poster")
+      }
       still.classList.remove("is-on")
       video.setAttribute("src", walkSrc)
       video.load()
@@ -217,8 +240,7 @@ export default function Home() {
         if (!running) return
         if (typeof video.fastSeek === "function") video.fastSeek(time)
         else video.currentTime = time
-        showForward()
-        wake()
+        revealFilm()
       }
       video.addEventListener("loadeddata", settle, { once: true })
       window.setTimeout(settle, 900)
@@ -232,6 +254,14 @@ export default function Home() {
     // Some browsers (and DevTools device mode) resize without a media-query "change".
     const onResizeFilm = () => applyFilm(pcWalk())
     window.addEventListener("resize", onResizeFilm)
+    // First paint: hide until the chosen film has a frame (avoids mobile poster flash on PC).
+    if (video.readyState < 2) {
+      video.classList.add("is-booting")
+      video.addEventListener("loadeddata", revealFilm, { once: true })
+      window.setTimeout(revealFilm, 1200)
+    } else {
+      revealFilm()
+    }
 
     const place = (rect, view) => {
       const mode = rect.top > 0 ? "top" : rect.bottom > view ? "fixed" : "bottom"
@@ -381,38 +411,55 @@ export default function Home() {
     }
 
     // Reverse without a second clip: ease the playhead back while the page glides.
+    // PC 1080p stalls if seeks stack — take a few paced steps and wait for each seeked.
     const scrub = (fromTime, toTime, token) => {
       video.dataset.playing = "1"
       pin.classList.remove("is-held")
       still.classList.remove("is-on")
       video.pause()
       showForward()
-      // Start from the live playhead so reverse never snaps before easing.
       const origin = Number.isFinite(video.currentTime) ? video.currentTime : fromTime
       const span = Math.abs(toTime - origin)
-      // Slower than forward play; cubic ease keeps reverse even, not front-loaded.
-      const duration = Math.min(isPc ? 2000 : 1700, Math.max(isPc ? 1350 : 1150, (span / (isPc ? 1.45 : 1.7)) * 1000))
-      const started = performance.now()
-      let lastSeek = 0
-      const step = (now) => {
-        if (!running || token !== playToken) return
-        const t = Math.min(1, (now - started) / duration)
-        const eased = easeInOutCubic(t)
-        const next = origin + (toTime - origin) * eased
-        // ~36 Hz seeks: smooth enough on 1080p without flooding the decoder.
-        if (now - lastSeek > 28 || t >= 1) {
-          lastSeek = now
-          video.currentTime = next
-        }
-        if (t < 1) {
-          requestAnimationFrame(step)
+      const steps = isPc ? 6 : 14
+      const duration = Math.min(isPc ? 1100 : 1600, Math.max(isPc ? 780 : 1100, (span / (isPc ? 2.6 : 1.7)) * 1000))
+
+      const seekTo = (time) => new Promise((resolve) => {
+        if (!running || token !== playToken) {
+          resolve()
           return
         }
+        let done = false
+        const finish = () => {
+          if (done) return
+          done = true
+          video.removeEventListener("seeked", finish)
+          resolve()
+        }
+        video.addEventListener("seeked", finish, { once: true })
+        if (isPc && typeof video.fastSeek === "function") video.fastSeek(time)
+        else video.currentTime = time
+        window.setTimeout(finish, isPc ? 150 : 70)
+      })
+
+      const startedAt = performance.now()
+      void (async () => {
+        for (let index = 1; index <= steps; index += 1) {
+          if (!running || token !== playToken) return
+          const t = easeInOutCubic(index / steps)
+          await seekTo(origin + (toTime - origin) * t)
+        }
+        if (!running || token !== playToken) return
         video.currentTime = toTime
-        video.dataset.playing = ""
-        wake()
-      }
-      requestAnimationFrame(step)
+        // Keep playing locked until the page glide finishes — otherwise tick()
+        // sees the old room from mid-scroll and yanks the playhead forward again.
+        const remain = Math.max(80, duration - (performance.now() - startedAt))
+        window.setTimeout(() => {
+          if (token !== playToken) return
+          video.dataset.playing = ""
+          wake()
+        }, remain)
+      })()
+
       return duration
     }
 
@@ -491,7 +538,8 @@ export default function Home() {
       const visible = rect.bottom > -40 && rect.top < view + 40
       const held = settled && !playing
       // After a jump (back to top, scrollbar drag) keep the frame in step with the room.
-      if (held && !video.seeking && Math.abs(video.currentTime - ROOM_TIMES[room]) > 0.15) {
+      // Skip while a transport move owns the playhead (forward play or reverse scrub).
+      if (held && !playing && !video.seeking && Math.abs(video.currentTime - ROOM_TIMES[room]) > 0.15) {
         video.currentTime = ROOM_TIMES[room]
         showForward()
       }
@@ -563,9 +611,17 @@ export default function Home() {
     <>
       <section className="enter-reel" id="home" ref={reelRef} data-header="light" data-tone="photo">
         <div className="enter-reel-pin is-held" ref={pinRef}>
-          <video ref={videoRef} className="enter-film" poster="/walk-mobile/frame-001.jpg" muted playsInline preload="auto" />
+          <video
+            ref={videoRef}
+            className="enter-film is-booting"
+            src={INITIAL_WALK_SRC}
+            poster={INITIAL_PC ? undefined : WALK_POSTER_MOBILE}
+            muted
+            playsInline
+            preload="auto"
+          />
           <video ref={backRef} className="enter-film is-back" muted playsInline preload="none" />
-          <img ref={stillRef} className="enter-still" src="/walk-mobile/frame-001.jpg" alt="" decoding="async" draggable="false" />
+          <img ref={stillRef} className="enter-still" src={WALK_POSTER_MOBILE} alt="" decoding="async" draggable="false" />
           <div className="enter-frost" aria-hidden="true" />
           <div className="enter-name" ref={nameRef}>
             <h1 aria-label="Siriz Interiors">
