@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { projects } from "../data/site"
-import { useScrollFrame, useSmooth } from "../scroll"
+import { easeOutExpo, getLenis, useScrollFrame, useSmooth } from "../scroll"
 
 // In the order they appear on the page.
 const pages = [
@@ -20,6 +20,9 @@ const pages = [
   { id: "guides", label: "Guides", note: "Home interior guides", image: "/guides/guides3.jpg", to: "/guides" },
 
 ]
+
+// Shown right in the bar on wide screens, one click away.
+const quick = ["works", "why", "process", "meet", "contact"].map((id) => pages.find((page) => page.id === id))
 
 /** The page section the visitor is looking at right now. */
 function sectionInView() {
@@ -40,6 +43,7 @@ export default function Header() {
   const [light, setLight] = useState(false)
   const [current, setCurrent] = useState("home")
   const [preview, setPreview] = useState("home")
+  const [here, setHere] = useState("home")
   const skipLock = useRef(true)
   const listRef = useRef(null)
   const pillRef = useRef(null)
@@ -52,7 +56,25 @@ export default function Header() {
       if (rect.top < 72 && rect.bottom > 72) over = true
     })
     setLight((value) => (value === over ? value : over))
+    if (pathname === "/") {
+      const section = sectionInView()
+      setHere((value) => (value === section ? value : section))
+    }
   })
+
+  const jump = (event, page) => {
+    event.preventDefault()
+    if (pathname !== "/") {
+      navigate(`/#${page.id}`)
+      return
+    }
+    const node = document.getElementById(page.id)
+    if (!node) return
+    window.history.replaceState(null, "", `/#${page.id}`)
+    const lenis = getLenis()
+    if (lenis) lenis.scrollTo(node.offsetTop, { duration: 1.7, easing: easeOutExpo, force: true })
+    else window.scrollTo({ top: node.offsetTop, behavior: "smooth" })
+  }
 
   const toggle = () => {
     if (!open) {
@@ -132,6 +154,19 @@ export default function Header() {
         <Link to="/" className="brand" aria-label="Siriz Interiors, home">
           <img src="/logo.png" alt="Siriz Interiors" />
         </Link>
+        <nav className="header-quick" aria-label="Sections">
+          {quick.map((page) => (
+            <a
+              key={page.id}
+              href={`/#${page.id}`}
+              className={pathname === "/" && here === page.id ? "is-here" : ""}
+              aria-current={pathname === "/" && here === page.id ? "location" : undefined}
+              onClick={(event) => jump(event, page)}
+            >
+              {page.label}
+            </a>
+          ))}
+        </nav>
         <button
           className={`nav-toggle ${open ? "is-open" : ""}`}
           type="button"
@@ -139,6 +174,7 @@ export default function Header() {
           aria-expanded={open}
           onClick={toggle}
         >
+          <span className="nav-word" aria-hidden="true">{open ? "Close" : "Menu"}</span>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path className="nav-bar nav-bar-a" d="M5 9h14" />
             <path className="nav-bar nav-bar-b" d="M5 15h14" />

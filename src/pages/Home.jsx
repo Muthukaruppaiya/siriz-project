@@ -165,7 +165,7 @@ export default function Home() {
       }
       clip.addEventListener("progress", check)
       clip.addEventListener("canplay", check)
-      window.setTimeout(finish, 420)
+      window.setTimeout(finish, 180)
     })
 
     const begin = (clip, start, end, token, done, rate = playRate()) => {
@@ -202,6 +202,13 @@ export default function Home() {
           showForward()
           return duration
         }
+        // Count as playing from the first gesture so the blur drops while the clip buffers.
+        const clip = to > from ? video : back
+        video.dataset.playing = ""
+        back.dataset.playing = ""
+        clip.dataset.playing = "1"
+        video.classList.remove("is-held")
+        back.classList.remove("is-held")
         if (to > from) {
           showForward()
           await waitReady(video, forwardStart, forwardEnd)
@@ -340,8 +347,8 @@ export default function Home() {
     <>
       <section className="enter-reel" id="home" ref={reelRef} data-header="light" data-tone="photo">
         <div className="enter-reel-pin" ref={pinRef}>
-          <video ref={videoRef} className="enter-film" src="/walk.mp4" poster="/walk-mobile/frame-001.jpg" muted playsInline preload="auto" />
-          <video ref={backRef} className="enter-film is-back" src="/walk-back.mp4" muted playsInline preload="metadata" />
+          <video ref={videoRef} className="enter-film is-held" src="/walk.mp4" poster="/walk-mobile/frame-001.jpg" muted playsInline preload="auto" />
+          <video ref={backRef} className="enter-film is-back is-held" src="/walk-back.mp4" muted playsInline preload="metadata" />
           <div className="enter-name" ref={nameRef}>
             <h1 aria-label="Siriz Interiors">
               <span className="rise-mask">
@@ -416,11 +423,12 @@ const WHY_RIGHT = [
   },
 ]
 
-const WHY_GEMS = [
-  { src: "/why/why-1.webp", place: "t" },
-  { src: "/why/why-2.webp", place: "l" },
-  { src: "/why/why-3.webp", place: "r" },
-  { src: "/why/why-4.webp", place: "b" },
+const WHY_PHOTOS = [projects[0].images[1].src, projects[2].images[1].src, projects[3].images[2].src]
+
+const WHY_PROOF = [
+  { value: `${studio.completed}+`, label: "Homes delivered" },
+  { value: "10 yrs", label: "Warranty" },
+  { value: "45 days", label: "Delivery" },
 ]
 
 function clamp(value, min = 0, max = 1) {
@@ -447,22 +455,31 @@ function WhyContent({ face = false }) {
         </div> */}
         <div className="mb-head-side">
           <p className="mb-kicker">Why Siriz</p>
-          <q className="mb-quote">We Design your Dream Home, the excellence of interior</q>
-          <p className="mb-legend">
-            <span>08 reasons</span><i /><span>One studio</span>
-          </p>
+          <q className="mb-quote">We design your <em>dream home</em>, the excellence of interior</q>
+          <p className="mb-lede">Planning, design and turnkey fit-out, all from one Chennai studio.</p>
+          <ul className="mb-proof">
+            {WHY_PROOF.map((item) => (
+              <li key={item.label}><b>{item.value}</b><span>{item.label}</span></li>
+            ))}
+          </ul>
+        </div>
+        <div className="mb-collage" aria-hidden="true">
+          {WHY_PHOTOS.map((src, index) => (
+            <img key={src} src={src} alt="" loading="lazy" className={`mb-shot is-${index + 1}`} />
+          ))}
+          <span className="mb-stamp"><b>11</b><small>years of<br />interiors</small></span>
         </div>
       </header>
       <div className={`mb-grid${face ? " is-face" : ""}`}>
         {reasons.map((item, index) => (
           <article className="why-tile" key={item.title} style={{ "--i": index }}>
-            <span className="why-tile-no">{pad(index + 1)}</span>
-            <div className="why-tile-main">
+            <div className="why-tile-top">
               <span className="why-tile-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24">{item.mark}</svg>
               </span>
-              <h3>{item.title}</h3>
+              <span className="why-tile-no">{pad(index + 1)}</span>
             </div>
+            <h3>{item.title}</h3>
             <p>{item.body}</p>
           </article>
         ))}
@@ -992,7 +1009,7 @@ function CyclePage() {
     const span = Math.max(1, root.offsetHeight - view)
     const top = root.offsetTop + ((index + 1) / CYCLE.length) * span
     const lenis = getLenis()
-    if (lenis) lenis.scrollTo(top, { duration: 1.2, easing: easeOutExpo, force: true })
+    if (lenis) lenis.scrollTo(top, { duration: 1.55, easing: easeOutExpo, force: true })
     else window.scrollTo({ top, behavior: "smooth" })
   }
 
@@ -1065,7 +1082,7 @@ function glideTo(event, id) {
   if (!node) return
   event.preventDefault()
   const lenis = getLenis()
-  if (lenis) lenis.scrollTo(node.offsetTop, { duration: 1.6, easing: easeOutExpo, force: true })
+  if (lenis) lenis.scrollTo(node.offsetTop, { duration: 1.7, easing: easeOutExpo, force: true })
   else window.scrollTo({ top: node.offsetTop, behavior: "smooth" })
 }
 
@@ -2175,7 +2192,7 @@ function PortfolioStage() {
       const next = Math.min(projects.length - 1, Math.max(0, index + direction))
       const top = root.offsetTop + next * jump
       const lenis = getLenis()
-      if (lenis) lenis.scrollTo(top, { duration: 1.1, easing: easeOutExpo, force: true })
+      if (lenis) lenis.scrollTo(top, { duration: 1.45, easing: easeOutExpo, force: true })
       else window.scrollTo(0, top)
     }
     root.querySelector("[data-folio-prev]").onclick = () => step(-1)
@@ -2580,8 +2597,9 @@ function usePageTurn(transportRef) {
       if (target == null) return false
       const view = viewHeight()
       const distance = Math.abs(target - window.scrollY) / view
-      const duration = Math.min(1900, Math.max(1200, 900 + distance * 420))
-      if (!glide(target, duration)) holdWheel(380)
+      // Longer glide with a soft landing so section-to-section never feels snapped.
+      const duration = Math.min(2400, Math.max(1500, 1200 + distance * 520))
+      if (!glide(target, duration)) holdWheel(560)
       return true
     }
 
@@ -2595,9 +2613,12 @@ function usePageTurn(transportRef) {
         if (settled) return
         settled = true
         animating = false
-        holdWheel(380)
+        // Hold a beat after landing so trackpad inertia does not fire the next stop.
+        holdWheel(560)
       }
-      const ease = linear ? (t) => t : (t) => t * t * (3 - 2 * t)
+      // Linear only when a walkthrough video must stay locked to scroll.
+      // Everything else uses expo-out for a quick start and a soft stop.
+      const ease = linear ? (t) => t : easeOutExpo
       if (lenis) {
         lenis.scrollTo(top, {
           duration: duration / 1000,
@@ -2619,7 +2640,7 @@ function usePageTurn(transportRef) {
         cancelAnimationFrame(glideFrame)
         glideFrame = requestAnimationFrame(step)
       }
-      window.setTimeout(done, duration + 260)
+      window.setTimeout(done, duration + 320)
       return true
     }
 
@@ -2640,7 +2661,7 @@ function usePageTurn(transportRef) {
       const last = points[points.length - 1]
       if (direction < 0 && y > last + 24) {
         transportRef.current?.parkEnd?.()
-        if (!glide(last, 1100)) holdWheel(380)
+        if (!glide(last, 1400)) holdWheel(560)
         return
       }
       animating = true
@@ -2682,10 +2703,10 @@ function usePageTurn(transportRef) {
         event.preventDefault()
         if (armed) return
         const now = performance.now()
-        if (now - wheelStamp > 180) wheelSum = 0
+        if (now - wheelStamp > 240) wheelSum = 0
         wheelStamp = now
         wheelSum += event.deltaY
-        if (Math.abs(wheelSum) < 28) return
+        if (Math.abs(wheelSum) < 22) return
         wheelSum = 0
         holdWheel(8000)
         goRoom(direction)
@@ -2699,14 +2720,14 @@ function usePageTurn(transportRef) {
         event.preventDefault()
         if (armed) return
         const now = performance.now()
-        if (now - wheelStamp > 180) wheelSum = 0
+        if (now - wheelStamp > 240) wheelSum = 0
         wheelStamp = now
         wheelSum += event.deltaY
-        if (Math.abs(wheelSum) < 28) return
+        if (Math.abs(wheelSum) < 22) return
         wheelSum = 0
         // Trackpads keep firing after the glide: ignore the rest of this gesture.
         holdWheel(8000)
-        if (!goPage(direction)) holdWheel(380)
+        if (!goPage(direction)) holdWheel(560)
       }
     }
 

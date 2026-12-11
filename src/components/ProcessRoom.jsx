@@ -604,6 +604,88 @@ function buildScene(scene, { lowPower }) {
   return { disposables, aoMat, drawn, groundMat, mat, lineMat, planMat, dashMat, gridMat, plan, walls, realWalls, ghostWalls, trims, windowGroup, floor, ghostFloor, pieces, scan, scanMat, hemi, sun, fill, lamp }
 }
 
+const PLAN_DAYS = [
+  { day: "Day 1", label: "Sign-off" },
+  { day: "Day 7", label: "Materials" },
+  { day: "Day 30", label: "Fit-out" },
+  { day: "Day 45", label: "Handover" },
+]
+
+const BUILDS = [
+  { label: "Wardrobe", done: 72 },
+  { label: "TV unit", done: 48 },
+]
+
+function Moment({ index, step, children, className = "" }) {
+  return (
+    <div className={`wp-chat wp-moment ${className} ${index >= 3 ? "is-warm" : ""} ${step === index ? "is-on" : ""}`} data-step={index} aria-hidden="true">
+      {children}
+    </div>
+  )
+}
+
+function Moments({ step }) {
+  return (
+    <>
+      <Moment index={1} step={step} className="is-design">
+        <p className="wp-line is-client"><i>You</i>Wardrobe near the window?</p>
+        <p className="wp-line is-designer"><i>Designer</i>Added, with extra storage ✓</p>
+      </Moment>
+
+      <Moment index={2} step={step} className="is-view">
+        <div className="wp-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8z" /><path d="M4.5 8 12 12.5 19.5 8M12 12.5v8" /></svg>
+          <b>360°</b>
+        </div>
+        <div className="wp-text">
+          <strong>Walk through your home before it's built</strong>
+          <small>Change colours, finishes or layout · free revisions</small>
+        </div>
+      </Moment>
+
+      <Moment index={3} step={step} className="is-plan">
+        <strong className="wp-head">Your 45-day plan</strong>
+        <ol className="wp-days">
+          {PLAN_DAYS.map((item, i) => (
+            <li key={item.day} style={{ "--i": i }}>
+              <i />
+              <b>{item.day}</b>
+              <small>{item.label}</small>
+            </li>
+          ))}
+        </ol>
+      </Moment>
+
+      <Moment index={4} step={step} className="is-make">
+        <div className="wp-icon">
+          <svg viewBox="0 0 24 24"><path d="M3.5 20.5V10l5 3V10l5 3V6.5h3l1 3h3v11z" /><path d="M7 17h2M11.5 17h2M16 17h2" /></svg>
+        </div>
+        <div className="wp-text">
+          <strong>Made in our factory</strong>
+          {BUILDS.map((item, i) => (
+            <div className="wp-build" key={item.label} style={{ "--done": `${item.done}%`, "--i": i }}>
+              <small>{item.label}</small>
+              <div className="wp-meter"><em /></div>
+              <small>{item.done}%</small>
+            </div>
+          ))}
+        </div>
+        <b className="wp-live">Track it live in your login</b>
+      </Moment>
+
+      <Moment index={5} step={step} className="is-home">
+        <div className="wp-icon is-key">
+          <svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4" /><path d="M12 12h8.5M17 12v3M20 12v2.5" /></svg>
+        </div>
+        <div className="wp-text">
+          <strong>“Welcome home!”</strong>
+          <small>Keys handed over · 10-year warranty · lifetime service</small>
+        </div>
+      </Moment>
+    </>
+  )
+}
+
 export default function ProcessRoom({ step, fallback }) {
   const mountRef = useRef(null)
   const stepRef = useRef(step)
@@ -861,7 +943,7 @@ export default function ProcessRoom({ step, fallback }) {
       if (s !== reserveStep || height !== reserveHeight) {
         reserveStep = s
         reserveHeight = height
-        const overlay = s === 0 ? mount.querySelector(".wp-chat") : null
+        const overlay = mount.querySelector(`.wp-chat[data-step="${s}"]`)
         // The room's top edge lands at (0.9 - reserve) in screen units; this leaves a
         // clear gap (about 0.06 + 28px) under the bubbles, so the sway never touches them.
         reserveGoal = overlay && height ? Math.min(0.6, Math.max(0, (2 * (overlay.offsetHeight + overlay.offsetTop + 14)) / height - 0.04)) : 0
@@ -916,11 +998,49 @@ export default function ProcessRoom({ step, fallback }) {
   if (failed) return fallback || null
 
   return (
-    <div className="wp-3d" ref={mountRef}>
-      <div className={`wp-chat ${step === 0 ? "is-on" : ""}`} aria-hidden="true">
-        <span className="is-them"><i /><i /><i /></span>
-        <span className="is-you">Our dream home…</span>
+    <div className={`wp-3d ${step === 0 ? "is-meet" : ""}`} ref={mountRef}>
+      <div className={`wp-chat wp-meet ${step === 0 ? "is-on" : ""}`} data-step={0} aria-hidden="true">
+        <div className="wp-meet-scene">
+          <p className="wp-say is-designer">Tell me about your dream home</p>
+          <p className="wp-say is-client">3 BHK, a modern kitchen…</p>
+          <svg className="wp-table" viewBox="0 0 300 132">
+            <g className="wp-chair">
+              <path d="M18 128V70a14 14 0 0 1 14-14h6" />
+              <path d="M282 128V70a14 14 0 0 0-14-14h-6" />
+            </g>
+            <g className="wp-who is-designer">
+              <circle cx="52" cy="50" r="12" />
+              <path d="M44 41c3-6 13-7 18 0" className="wp-hair" />
+              <path d="M28 100c0-20 10-34 24-34s24 14 24 34" />
+              <path d="M70 80l44-16" className="wp-point" />
+              <circle cx="116" cy="63" r="3.2" className="wp-hand" />
+            </g>
+            <g className="wp-who is-client">
+              <circle cx="248" cy="50" r="12" />
+              <path d="M224 100c0-20 10-34 24-34s24 14 24 34" />
+              <path d="M230 86l-22 10" />
+            </g>
+            <g className="wp-board">
+              <rect x="122" y="30" width="56" height="44" rx="3" />
+              <path d="M140 74l-8 22M160 74l8 22" />
+              <path className="wp-plan" d="M128 36h44v32h-44zM150 36v14h22M128 52h14v16M150 50v18" />
+            </g>
+            <g className="wp-desk">
+              <path d="M40 100h220" />
+              <path d="M70 100v28M230 100v28" />
+              <path d="M190 100v-7h9v7M199 95h3a2.5 2.5 0 0 1 0 5" className="wp-cup" />
+              <path d="M84 99l14-4" className="wp-pen" />
+            </g>
+          </svg>
+          <b className="wp-tag is-designer">Siriz designer</b>
+          <b className="wp-tag is-client">You</b>
+        </div>
+        <div className="wp-free">
+          <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M8 3.5v4M16 3.5v4M4 10h16M9 14.5l2 2 4-4" /></svg>
+          Free consultation · online or at our studio
+        </div>
       </div>
+      <Moments step={step} />
     </div>
   )
 }

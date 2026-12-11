@@ -135,7 +135,7 @@ export function SmoothScroll({ children }) {
       scrollTo(target, options = {}) {
         const lenis = lenisInstance
         if (lenis) {
-          lenis.scrollTo(target, { duration: 1.4, easing: easeOutExpo, force: true, ...options })
+          lenis.scrollTo(target, { duration: 1.65, easing: easeOutExpo, force: true, ...options })
         } else {
           const top = typeof target === "number" ? target : 0
           window.scrollTo(0, top)
@@ -163,9 +163,10 @@ export function SmoothScroll({ children }) {
     let raf = 0
     if (!reduced()) {
       lenis = new Lenis({
-        lerp: 0.085,
-        wheelMultiplier: 0.9,
-        touchMultiplier: 1,
+        // Lower lerp = longer coast; softer wheel so each tick doesn't jump.
+        lerp: 0.055,
+        wheelMultiplier: 0.72,
+        touchMultiplier: 0.85,
         smoothWheel: true,
         syncTouch: false,
         allowNestedScroll: true,
