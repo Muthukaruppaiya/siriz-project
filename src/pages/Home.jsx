@@ -1,26 +1,49 @@
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useLayoutEffect, useState, useRef } from "react"
 import { createPortal } from "react-dom"
 import ProcessRoom from "../components/ProcessRoom"
 import RoomView from "../components/RoomView"
 import { ContactBlock } from "./ContactUs"
 import { projects, studio } from "../data/site"
-import { addScrollGuard, easeOutExpo, getLenis, useReveal, useSmooth, viewHeight } from "../scroll"
+import { addScrollGuard, easeInOutCubic, easeOutExpo, getLenis, useReveal, useSmooth, viewHeight } from "../scroll"
 import { useTitle } from "../useTitle"
 
 function reduced() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
-const ROOM_TIMES = [0, 299 / 60, 569 / 60, 799 / 60]
-const PLAY_RATE = 1.6
+// One shared walk mode for phone and PC: play forward, scrub reverse, no second clip.
+function liteWalk() {
+  return true
+}
+
+function pcWalk() {
+  return typeof window !== "undefined" && window.matchMedia("(min-width: 901px)").matches
+}
+
+const ROOM_FRAMES = [1, 299, 569, 799]
+// Mobile portrait film (~15s) and PC landscape cleaned film (~10s).
+const ROOM_TIMES_MOBILE = ROOM_FRAMES.map((frame) => frame / 60)
+const ROOM_TIMES_PC = [0, 3.74, 7.12, 9.85]
+const WALK_SRC_MOBILE = "/walk.mp4"
+const WALK_SRC_PC = "/walk-pc.mp4"
+const PLAY_RATE_MOBILE = 2.8
+// 1080p needs a calmer rate than the portrait phone clip or the decoder hitchs.
+const PLAY_RATE_PC = 2.15
 
 // The first step (door to the first room) is the longest stretch of film, so it
 // plays faster to keep the opening scroll snappy.
 const FIRST_STEP_BOOST = 1.5
+const FIRST_STEP_BOOST_PC = 1.25
+
+function frameSrc(frame) {
+  return `/walk-mobile/frame-${String(frame).padStart(3, "0")}.jpg`
+}
 
 function playRate(from = -1, to = -1) {
-  const base = window.matchMedia("(max-width: 760px)").matches ? 2.25 : PLAY_RATE
-  return Math.min(from, to) === 0 && Math.max(from, to) === 1 ? base * FIRST_STEP_BOOST : base
+  const pc = document.documentElement.classList.contains("is-pc-walk")
+  const base = pc ? PLAY_RATE_PC : PLAY_RATE_MOBILE
+  const boost = pc ? FIRST_STEP_BOOST_PC : FIRST_STEP_BOOST
+  return Math.min(from, to) === 0 && Math.max(from, to) === 1 ? base * boost : base
 }
 
 const ROOM_COPY = [
@@ -65,16 +88,33 @@ export default function Home() {
   const pinRef = useRef(null)
   const videoRef = useRef(null)
   const backRef = useRef(null)
+  const stillRef = useRef(null)
   const transportRef = useRef(null)
   const nameRef = useRef(null)
   const lineRef = useRef(null)
+
+  // Set the right film before paint so PC never flashes the mobile clip (and vice versa).
+  useLayoutEffect(() => {
+    const video = videoRef.current
+    if (!video) return undefined
+    const isPc = pcWalk()
+    const walkSrc = isPc ? WALK_SRC_PC : WALK_SRC_MOBILE
+    document.documentElement.classList.toggle("is-pc-walk", isPc)
+    document.documentElement.classList.add("is-lite-walk")
+    if (video.getAttribute("src") !== walkSrc) {
+      video.setAttribute("src", walkSrc)
+      video.load()
+    }
+    return undefined
+  }, [])
 
   useEffect(() => {
     const section = reelRef.current
     const pin = pinRef.current
     const video = videoRef.current
     const back = backRef.current
-    if (!section || !pin || !video || !back) return undefined
+    const still = stillRef.current
+    if (!section || !pin || !video || !back || !still) return undefined
 
     let raf = 0
     let ticking = false
@@ -82,19 +122,67 @@ export default function Home() {
     let pinMode = ""
     let playToken = 0
     const calm = reduced()
+    const lite = liteWalk()
+    // Mutable: resize / DevTools device mode must swap film + room times together.
+    let isPc = pcWalk()
+    let ROOM_TIMES = isPc ? ROOM_TIMES_PC : ROOM_TIMES_MOBILE
+    document.documentElement.classList.toggle("is-lite-walk", lite)
+    document.documentElement.classList.toggle("is-pc-walk", isPc)
+
+    const warmMobileStills = () => {
+      ROOM_FRAMES.forEach((frame) => {
+        const image = new Image()
+        image.decoding = "async"
+        image.src = frameSrc(frame)
+      })
+    }
+    if (!isPc) warmMobileStills()
 
     const prepare = (clip) => {
       clip.muted = true
       clip.playsInline = true
+      clip.setAttribute("playsinline", "")
+      clip.setAttribute("webkit-playsinline", "")
       clip.preload = "auto"
+      // Hint the GPU path; helps 1080p on PC stay smooth while scrolling.
+      clip.disableRemotePlayback = true
     }
     prepare(video)
-    back.preload = "metadata"
-    back.style.opacity = "0"
+    if (isPc) {
+      // Kick the full PC clip into cache so the first room step does not hitch.
+      const warm = () => {
+        if (!running || video.dataset.playing === "1") return
+        const pending = video.play()
+        if (pending && pending.then) {
+          pending.then(() => {
+            if (video.dataset.playing === "1") return
+            video.pause()
+            video.currentTime = 0
+          }).catch(() => {})
+        }
+      }
+      if (video.readyState >= 3) warm()
+      else video.addEventListener("canplaythrough", warm, { once: true })
+    }
+    // Same as mobile on PC: one decoder only — reverse walks snap instead of playing.
+    back.removeAttribute("src")
+    back.load()
+    back.style.display = "none"
 
     const showForward = () => {
       video.style.opacity = "1"
-      back.style.opacity = "0"
+      still.classList.remove("is-on")
+    }
+
+    const showStill = (room) => {
+      // Portrait stills belong to the mobile film only.
+      if (isPc) {
+        still.classList.remove("is-on")
+        return
+      }
+      const src = frameSrc(ROOM_FRAMES[room] || ROOM_FRAMES[0])
+      if (still.getAttribute("src") !== src) still.setAttribute("src", src)
+      still.classList.add("is-on")
     }
 
     const wake = () => {
@@ -102,6 +190,48 @@ export default function Home() {
       ticking = true
       raf = requestAnimationFrame(tick)
     }
+
+    const currentRoom = () => {
+      const view = viewHeight()
+      const total = Math.max(1, section.offsetHeight - view)
+      const pos = clamp((window.scrollY - section.offsetTop) / total) * (ROOM_TIMES.length - 1)
+      return Math.round(pos)
+    }
+
+    const applyFilm = (nextPc) => {
+      const walkSrc = nextPc ? WALK_SRC_PC : WALK_SRC_MOBILE
+      if (nextPc === isPc && video.getAttribute("src") === walkSrc) return
+      playToken += 1
+      video.pause()
+      video.dataset.playing = ""
+      isPc = nextPc
+      ROOM_TIMES = nextPc ? ROOM_TIMES_PC : ROOM_TIMES_MOBILE
+      document.documentElement.classList.toggle("is-pc-walk", nextPc)
+      const room = currentRoom()
+      const time = ROOM_TIMES[room] || 0
+      if (!nextPc) warmMobileStills()
+      still.classList.remove("is-on")
+      video.setAttribute("src", walkSrc)
+      video.load()
+      const settle = () => {
+        if (!running) return
+        if (typeof video.fastSeek === "function") video.fastSeek(time)
+        else video.currentTime = time
+        showForward()
+        wake()
+      }
+      video.addEventListener("loadeddata", settle, { once: true })
+      window.setTimeout(settle, 900)
+    }
+
+    // Keep film matched to the viewport when the window or DevTools width changes.
+    const mq = window.matchMedia("(min-width: 901px)")
+    const onView = () => applyFilm(mq.matches)
+    if (mq.addEventListener) mq.addEventListener("change", onView)
+    else mq.addListener(onView)
+    // Some browsers (and DevTools device mode) resize without a media-query "change".
+    const onResizeFilm = () => applyFilm(pcWalk())
+    window.addEventListener("resize", onResizeFilm)
 
     const place = (rect, view) => {
       const mode = rect.top > 0 ? "top" : rect.bottom > view ? "fixed" : "bottom"
@@ -118,28 +248,10 @@ export default function Home() {
       }
     }
 
-    const finish = (clip, end, token, done) => {
-      const began = performance.now()
-      const step = () => {
-        if (!running || token !== playToken) return
-        const arrived = performance.now() - began > 90 && clip.currentTime >= end - 0.04
-        if (arrived || clip.ended) {
-          clip.pause()
-          if (Number.isFinite(end)) clip.currentTime = end
-          clip.dataset.playing = ""
-          done()
-          wake()
-          return
-        }
-        requestAnimationFrame(step)
-      }
-      requestAnimationFrame(step)
-    }
-
     const hasRange = (clip, start, end) => {
       try {
         for (let index = 0; index < clip.buffered.length; index += 1) {
-          if (clip.buffered.start(index) <= start + 0.2 && clip.buffered.end(index) >= end - 0.08) return true
+          if (clip.buffered.start(index) <= start + 0.15 && clip.buffered.end(index) >= end - 0.05) return true
         }
       } catch {
         return false
@@ -148,12 +260,12 @@ export default function Home() {
     }
 
     const waitReady = (clip, start, end) => new Promise((resolve) => {
-      if (clip.readyState >= 4 || (clip.readyState >= 3 && hasRange(clip, start, end))) {
+      if (clip.readyState >= 3 || hasRange(clip, start, end)) {
         resolve()
         return
       }
       let settled = false
-      const finish = () => {
+      const done = () => {
         if (settled) return
         settled = true
         clip.removeEventListener("progress", check)
@@ -161,17 +273,77 @@ export default function Home() {
         resolve()
       }
       const check = () => {
-        if (hasRange(clip, start, end) || clip.readyState >= 4) finish()
+        if (hasRange(clip, start, end) || clip.readyState >= 3) done()
       }
       clip.addEventListener("progress", check)
       clip.addEventListener("canplay", check)
-      window.setTimeout(finish, 180)
+      window.setTimeout(done, lite ? 80 : 120)
     })
+
+    const finish = (clip, end, token, done) => {
+      let settled = false
+      const land = () => {
+        if (settled || !running || token !== playToken) return
+        settled = true
+        clip.removeEventListener("timeupdate", onTime)
+        clip.pause()
+        if (Number.isFinite(end)) clip.currentTime = end
+        clip.dataset.playing = ""
+        done()
+        wake()
+      }
+      const onTime = () => {
+        if (clip.currentTime >= end - 0.05 || clip.ended) land()
+      }
+      clip.addEventListener("timeupdate", onTime)
+      const began = performance.now()
+      const step = () => {
+        if (settled || !running || token !== playToken) return
+        if (performance.now() - began > 80 && (clip.currentTime >= end - 0.05 || clip.ended)) {
+          land()
+          return
+        }
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    }
+
+    // Only abandon playback if the decoder stays stuck — a short "waiting" is normal.
+    const guardStall = (clip, end, token, done) => {
+      let waitTimer = 0
+      const bail = () => {
+        if (token !== playToken) return
+        clip.pause()
+        clip.currentTime = end
+        clip.dataset.playing = ""
+        done()
+        wake()
+      }
+      const onWaiting = () => {
+        window.clearTimeout(waitTimer)
+        waitTimer = window.setTimeout(bail, lite ? 550 : 800)
+      }
+      const onPlaying = () => window.clearTimeout(waitTimer)
+      clip.addEventListener("waiting", onWaiting)
+      clip.addEventListener("stalled", onWaiting)
+      clip.addEventListener("playing", onPlaying)
+      window.setTimeout(() => {
+        window.clearTimeout(waitTimer)
+        clip.removeEventListener("waiting", onWaiting)
+        clip.removeEventListener("stalled", onWaiting)
+        clip.removeEventListener("playing", onPlaying)
+      }, 10000)
+    }
 
     const begin = (clip, start, end, token, done, rate = playRate()) => {
       clip.dataset.playing = "1"
+      still.classList.remove("is-on")
       clip.playbackRate = rate
-      if (Math.abs(clip.currentTime - start) > 0.08) clip.currentTime = start
+      if (Math.abs(clip.currentTime - start) > 0.08) {
+        if (typeof clip.fastSeek === "function") clip.fastSeek(start)
+        else clip.currentTime = start
+      }
+      guardStall(clip, end, token, done)
       const pending = clip.play()
       if (pending && pending.then) {
         pending.then(() => {
@@ -188,68 +360,108 @@ export default function Home() {
       finish(clip, end, token, done)
     }
 
+    // Hard cut only for reduced-motion / emergency. Prefer scrub for reverse.
+    const snap = (room, time, token) => {
+      video.dataset.playing = "1"
+      pin.classList.remove("is-held")
+      showStill(room)
+      video.pause()
+      const settle = () => {
+        if (token !== playToken) return
+        video.dataset.playing = ""
+        showForward()
+        if (Math.abs(video.currentTime - time) > 0.08) video.currentTime = time
+        wake()
+      }
+      video.addEventListener("seeked", () => window.setTimeout(settle, 40), { once: true })
+      if (typeof video.fastSeek === "function") video.fastSeek(time)
+      else video.currentTime = time
+      window.setTimeout(settle, 420)
+      return 720
+    }
+
+    // Reverse without a second clip: ease the playhead back while the page glides.
+    const scrub = (fromTime, toTime, token) => {
+      video.dataset.playing = "1"
+      pin.classList.remove("is-held")
+      still.classList.remove("is-on")
+      video.pause()
+      showForward()
+      // Start from the live playhead so reverse never snaps before easing.
+      const origin = Number.isFinite(video.currentTime) ? video.currentTime : fromTime
+      const span = Math.abs(toTime - origin)
+      // Slower than forward play; cubic ease keeps reverse even, not front-loaded.
+      const duration = Math.min(isPc ? 2000 : 1700, Math.max(isPc ? 1350 : 1150, (span / (isPc ? 1.45 : 1.7)) * 1000))
+      const started = performance.now()
+      let lastSeek = 0
+      const step = (now) => {
+        if (!running || token !== playToken) return
+        const t = Math.min(1, (now - started) / duration)
+        const eased = easeInOutCubic(t)
+        const next = origin + (toTime - origin) * eased
+        // ~36 Hz seeks: smooth enough on 1080p without flooding the decoder.
+        if (now - lastSeek > 28 || t >= 1) {
+          lastSeek = now
+          video.currentTime = next
+        }
+        if (t < 1) {
+          requestAnimationFrame(step)
+          return
+        }
+        video.currentTime = toTime
+        video.dataset.playing = ""
+        wake()
+      }
+      requestAnimationFrame(step)
+      return duration
+    }
+
     transportRef.current = {
       async move(from, to) {
         const forwardStart = ROOM_TIMES[from]
         const forwardEnd = ROOM_TIMES[to]
         const rate = playRate(from, to)
-        const duration = (Math.abs(forwardEnd - forwardStart) / rate) * 1000
+        const playDuration = (Math.abs(forwardEnd - forwardStart) / rate) * 1000
         const token = ++playToken
         video.pause()
-        back.pause()
+        pin.classList.remove("is-held")
         if (calm) {
+          showStill(to)
           video.currentTime = forwardEnd
           showForward()
-          return duration
+          return Math.min(playDuration, 1100)
         }
-        // Count as playing from the first gesture so the blur drops while the clip buffers.
-        const clip = to > from ? video : back
-        video.dataset.playing = ""
-        back.dataset.playing = ""
-        clip.dataset.playing = "1"
-        video.classList.remove("is-held")
-        back.classList.remove("is-held")
+
+        // Forward: play the walk video (same on phone and PC).
         if (to > from) {
+          video.dataset.playing = "1"
           showForward()
-          await waitReady(video, forwardStart, forwardEnd)
-          if (token !== playToken) return duration
-          begin(video, forwardStart, forwardEnd, token, showForward, rate)
-          return duration
+          still.classList.remove("is-on")
+          void waitReady(video, forwardStart, forwardEnd).then(() => {
+            if (token !== playToken) return
+            begin(video, forwardStart, forwardEnd, token, showForward, rate)
+          })
+          // Soft floor so the page glide stays locked to the film, never a snap.
+          return Math.max(playDuration, isPc ? 1350 : 1100)
         }
-        const length = back.duration || video.duration || 14.93
-        const backStart = Math.max(0, length - forwardStart)
-        const backEnd = Math.max(0, length - forwardEnd)
-        video.style.opacity = "0"
-        back.style.opacity = "1"
-        await waitReady(back, backStart, backEnd)
-        if (token !== playToken) return duration
-        begin(back, backStart, backEnd, token, () => {
-          const reveal = () => showForward()
-          if (Math.abs(video.currentTime - forwardEnd) < 0.08) {
-            reveal()
-            return
-          }
-          video.addEventListener("seeked", reveal, { once: true })
-          video.currentTime = forwardEnd
-        }, rate)
-        return duration
+
+        // Reverse: smooth scrub on the same clip (no second decoder).
+        return scrub(forwardStart, forwardEnd, token)
       },
       holdDoor() {
         playToken += 1
         video.pause()
-        back.pause()
         video.dataset.playing = ""
-        back.dataset.playing = ""
+        showStill(0)
         if (video.currentTime > 0.08) video.currentTime = 0
         showForward()
       },
       parkEnd() {
         playToken += 1
         video.pause()
-        back.pause()
         video.dataset.playing = ""
-        back.dataset.playing = ""
         const end = ROOM_TIMES[ROOM_TIMES.length - 1]
+        showStill(ROOM_TIMES.length - 1)
         if (Math.abs(video.currentTime - end) > 0.08) video.currentTime = end
         showForward()
       },
@@ -269,7 +481,7 @@ export default function Home() {
       const room = Math.round(pos)
       const settled = Math.abs(pos - room) < 0.06
       const parked = target >= 0.992
-      const playing = video.dataset.playing === "1" || back.dataset.playing === "1"
+      const playing = video.dataset.playing === "1"
       if (parked) {
         pin.style.position = "absolute"
         pin.style.top = "auto"
@@ -283,8 +495,8 @@ export default function Home() {
         video.currentTime = ROOM_TIMES[room]
         showForward()
       }
-      video.classList.toggle("is-held", held)
-      back.classList.toggle("is-held", held)
+      // Frost lives on the pin, never as a CSS filter on the <video> (that stalls decode).
+      pin.classList.toggle("is-held", held)
       const line = lineRef.current
       if (line) {
         const copy = held && room > 0 ? ROOM_COPY[room] : null
@@ -322,6 +534,7 @@ export default function Home() {
       }
     }
     video.addEventListener("canplay", prime, { once: true })
+    applyFilm(mq.matches)
     wake()
     const onScroll = () => wake()
     window.addEventListener("scroll", onScroll, { passive: true })
@@ -334,8 +547,11 @@ export default function Home() {
       video.removeEventListener("canplay", prime)
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onScroll)
+      if (mq.removeEventListener) mq.removeEventListener("change", onView)
+      else mq.removeListener(onView)
+      window.removeEventListener("resize", onResizeFilm)
+      document.documentElement.classList.remove("is-lite-walk", "is-pc-walk")
       video.pause()
-      back.pause()
     }
   }, [])
 
@@ -346,9 +562,11 @@ export default function Home() {
   return (
     <>
       <section className="enter-reel" id="home" ref={reelRef} data-header="light" data-tone="photo">
-        <div className="enter-reel-pin" ref={pinRef}>
-          <video ref={videoRef} className="enter-film is-held" src="/walk.mp4" poster="/walk-mobile/frame-001.jpg" muted playsInline preload="auto" />
-          <video ref={backRef} className="enter-film is-back is-held" src="/walk-back.mp4" muted playsInline preload="metadata" />
+        <div className="enter-reel-pin is-held" ref={pinRef}>
+          <video ref={videoRef} className="enter-film" poster="/walk-mobile/frame-001.jpg" muted playsInline preload="auto" />
+          <video ref={backRef} className="enter-film is-back" muted playsInline preload="none" />
+          <img ref={stillRef} className="enter-still" src="/walk-mobile/frame-001.jpg" alt="" decoding="async" draggable="false" />
+          <div className="enter-frost" aria-hidden="true" />
           <div className="enter-name" ref={nameRef}>
             <h1 aria-label="Siriz Interiors">
               <span className="rise-mask">
@@ -464,9 +682,12 @@ function WhyContent({ face = false }) {
           </ul>
         </div>
         <div className="mb-collage" aria-hidden="true">
-          {WHY_PHOTOS.map((src, index) => (
-            <img key={src} src={src} alt="" loading="lazy" className={`mb-shot is-${index + 1}`} />
-          ))}
+          {/* Face copy under the letter mask: coloured blocks only — no second image download. */}
+          {face
+            ? WHY_PHOTOS.map((src, index) => <span key={src} className={`mb-shot is-${index + 1}`} />)
+            : WHY_PHOTOS.map((src, index) => (
+              <img key={src} src={src} alt="" width="800" height="1000" decoding="async" fetchpriority={index === 0 ? "high" : "auto"} className={`mb-shot is-${index + 1}`} />
+            ))}
           <span className="mb-stamp"><b>11</b><small>years of<br />interiors</small></span>
         </div>
       </header>
@@ -559,7 +780,28 @@ function WhyPage() {
 
     const measure = () => {
       const view = viewHeight()
-      if (pinRef.current) pinRef.current.style.height = still ? `${view}px` : `${view * 3}px`
+      const pin = pinRef.current
+      if (pin) {
+        const next = still ? view : view * 3
+        // Keep the sheet's place on screen when the pin height is corrected,
+        // otherwise the page jumps for a couple of seconds after fonts load.
+        if (Math.abs(pin.offsetHeight - next) > 2) {
+          const before = sheet.getBoundingClientRect().top + window.scrollY
+          pin.style.height = `${next}px`
+          const after = sheet.getBoundingClientRect().top + window.scrollY
+          const delta = after - before
+          if (Math.abs(delta) > 1 && window.scrollY > root.offsetTop - 8) {
+            const y = window.scrollY + delta
+            window.scrollTo(0, y)
+            getLenis()?.scrollTo(y, { immediate: true, force: true })
+          }
+        } else {
+          pin.style.height = `${next}px`
+        }
+      }
+      // Measure with the transform cleared, but restore it in the same frame so
+      // the title does not flash / shake while fonts settle.
+      const kept = line.style.transform
       line.style.transform = "none"
       line.style.fontSize = "100px"
       const box = line.getBoundingClientRect()
@@ -582,6 +824,7 @@ function WhyPage() {
       metrics.smax = cover * 1.35
       metrics.cover = Math.pow(Math.log(cover) / Math.log(metrics.smax), 1 / 1.6)
       line.style.transformOrigin = `${originX}px ${originY}px`
+      line.style.transform = kept
     }
 
     const draw = () => {
@@ -625,11 +868,21 @@ function WhyPage() {
       draw()
     }
     relayout()
-    const ready = document.fonts?.ready
-    if (ready && ready.then) ready.then(() => {
-      sized = ""
-      relayout()
+    // Preload the three collage photos so the board does not reflow as they arrive.
+    WHY_PHOTOS.forEach((src, index) => {
+      const image = new Image()
+      image.decoding = "async"
+      if (index === 0) image.fetchPriority = "high"
+      image.src = src
     })
+    const ready = document.fonts?.ready
+    if (ready && ready.then) {
+      ready.then(() => {
+        // One quiet remeasure after fonts; keep scroll locked to the sheet.
+        sized = ""
+        relayout()
+      })
+    }
     window.addEventListener("scroll", onScroll, { passive: true })
     window.addEventListener("resize", relayout)
     // Follow Lenis inside its own frame so the swap lands on the same frame.
@@ -2598,13 +2851,13 @@ function usePageTurn(transportRef) {
       const view = viewHeight()
       const distance = Math.abs(target - window.scrollY) / view
       // Longer glide with a soft landing so section-to-section never feels snapped.
-      const duration = Math.min(2400, Math.max(1500, 1200 + distance * 520))
-      if (!glide(target, duration)) holdWheel(560)
+      const duration = Math.min(2800, Math.max(1700, 1400 + distance * 600))
+      if (!glide(target, duration, false, direction < 0)) holdWheel(520)
       return true
     }
 
     let glideFrame = 0
-    const glide = (top, duration, linear = false) => {
+    const glide = (top, duration, linear = false, soft = false) => {
       const lenis = getLenis()
       if (Math.abs(top - window.scrollY) < 2) return false
       animating = true
@@ -2614,11 +2867,11 @@ function usePageTurn(transportRef) {
         settled = true
         animating = false
         // Hold a beat after landing so trackpad inertia does not fire the next stop.
-        holdWheel(560)
+        holdWheel(520)
       }
-      // Linear only when a walkthrough video must stay locked to scroll.
-      // Everything else uses expo-out for a quick start and a soft stop.
-      const ease = linear ? (t) => t : easeOutExpo
+      // Linear only when a long forward film play must stay locked to the page.
+      // Soft cubic for reverse / page turns; expo for short forward lands.
+      const ease = linear ? (t) => t : soft ? easeInOutCubic : easeOutExpo
       if (lenis) {
         lenis.scrollTo(top, {
           duration: duration / 1000,
@@ -2640,7 +2893,7 @@ function usePageTurn(transportRef) {
         cancelAnimationFrame(glideFrame)
         glideFrame = requestAnimationFrame(step)
       }
-      window.setTimeout(done, duration + 320)
+      window.setTimeout(done, duration + 360)
       return true
     }
 
@@ -2661,15 +2914,19 @@ function usePageTurn(transportRef) {
       const last = points[points.length - 1]
       if (direction < 0 && y > last + 24) {
         transportRef.current?.parkEnd?.()
-        if (!glide(last, 1400)) holdWheel(560)
+        if (!glide(last, 1650, false, true)) holdWheel(520)
         return
       }
       animating = true
       const pending = transportRef.current?.move(from, to)
       const startGlide = (duration) => {
         animating = false
-        const time = duration || 3200
-        if (!glide(points[to], time, time > 1400)) holdWheel(380)
+        // Match page travel to the film so reverse scrub and scroll finish together.
+        const time = Math.max(duration || 1400, direction < 0 ? 1350 : 1000)
+        // Forward play stays linear so the page never races ahead of the film.
+        // Reverse scrub uses soft cubic on both the playhead and the page.
+        const linear = direction > 0
+        if (!glide(points[to], time, linear, direction < 0)) holdWheel(520)
       }
       if (pending && pending.then) pending.then(startGlide)
       else startGlide(pending)

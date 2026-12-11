@@ -101,6 +101,9 @@ function savedTarget() {
 /** Expo-out: quick to respond, long soft landing. */
 export const easeOutExpo = (t) => (t === 1 ? 1 : 1 - 2 ** (-10 * t))
 
+/** Even in, even out — reverse scrub and soft page glides. */
+export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2)
+
 export function SmoothScroll({ children }) {
   const subs = useRef(new Set())
   const locks = useRef(0)
@@ -164,9 +167,9 @@ export function SmoothScroll({ children }) {
     if (!reduced()) {
       lenis = new Lenis({
         // Lower lerp = longer coast; softer wheel so each tick doesn't jump.
-        lerp: 0.055,
-        wheelMultiplier: 0.72,
-        touchMultiplier: 0.85,
+        lerp: 0.048,
+        wheelMultiplier: 0.64,
+        touchMultiplier: 0.8,
         smoothWheel: true,
         syncTouch: false,
         allowNestedScroll: true,
